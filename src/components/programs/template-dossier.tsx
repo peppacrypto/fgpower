@@ -8,7 +8,6 @@ import { SectionHead } from "@/components/ui/section-head";
 import {
   EQUIPMENT_LABEL,
   EQUIPMENT_SHORT_LABEL,
-  EXPERIENCE_LABEL,
   GOAL_HUE,
   GOAL_LABEL,
   STYLE_LABEL,
@@ -46,6 +45,7 @@ export interface DossierSeries {
 }
 
 interface DossierTemplate {
+  slug: string;
   namePt: string;
   taglinePt: string;
   audiencePt: string;
@@ -141,7 +141,9 @@ export function TemplateDossier({
   const needs = needLabels(exercises.map((ex) => ex.exercise.equipmentId ?? "").filter(Boolean));
   const equipment = template.equipmentAccess ?? null;
 
-  const levelLabel = seriesLevelLabel(series?.current ?? "", template.experienceLevel);
+  // By the template's own slug: the public page renders the dossier without the series rail,
+  // and GD 1 must read "Pós-Adaptação" there too, not the catalog's "Iniciante".
+  const levelLabel = seriesLevelLabel(template.slug, template.experienceLevel);
   // The weekly demand, read before anything else: how often, how long, for how long, who, where.
   const demand: { label: string; value: string }[] = [
     { label: "Frequência", value: `${template.daysPerWeek} ${pluralWord(template.daysPerWeek, "dia", "dias")}/semana` },
@@ -466,7 +468,7 @@ function specLine(t: SimilarProgram) {
 function SimilarSection({ current, similar }: { current: SimilarProgram; similar: SimilarProgram[] }) {
   const columns = [current, ...similar];
   const rows: { label: string; value: (t: SimilarProgram) => string }[] = [
-    { label: "Nível", value: (t) => EXPERIENCE_LABEL[t.experienceLevel] ?? t.experienceLevel },
+    { label: "Nível", value: (t) => seriesLevelLabel(t.slug, t.experienceLevel) },
     { label: "Treinos", value: (t) => `${t.daysPerWeek}× / semana` },
     { label: "Duração", value: (t) => plural(t.durationWeeks, "semana", "semanas") },
     { label: "Sessão", value: (t) => `${t.sessionMinutes} min` },

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { GArrow } from "@/components/ui/glyph";
-import { GOAL_LABEL, EXPERIENCE_LABEL, GOAL_HUE, EQUIPMENT_SHORT_LABEL } from "@/lib/constants/program-labels";
+import { GOAL_LABEL, GOAL_HUE, EQUIPMENT_SHORT_LABEL } from "@/lib/constants/program-labels";
 import type { CatalogItem } from "@/lib/programming/catalog";
-import { splitSeriesTagline } from "@/lib/programming/gd-series";
+import { seriesLevelLabel, splitSeriesTagline } from "@/lib/programming/gd-series";
 import { plural, pluralWord } from "@/lib/utils/format";
 
 export interface ProtocolCardData extends CatalogItem {
@@ -55,7 +55,7 @@ export function ProtocolCard({ data }: { data: ProtocolCardData }) {
             {GOAL_LABEL[data.goal] ?? data.goal}
           </span>
           <span aria-hidden>·</span>
-          <span>{EXPERIENCE_LABEL[data.experienceLevel] ?? data.experienceLevel}</span>
+          <span>{seriesLevelLabel(data.slug, data.experienceLevel)}</span>
           <span aria-hidden>·</span>
           <span data-testid="card-equipment">{EQUIPMENT_SHORT_LABEL[data.equipmentAccess] ?? data.equipmentAccess}</span>
         </p>
