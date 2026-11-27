@@ -2,9 +2,22 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { analyzeProgram, type ProgramRuleDay } from "./rules";
 
-export async function analyzeUserProgram(programId: string) {
+/**
+ * A user program as the rules read it (rules.ts ProgramRuleDay), with what
+ * judges its weeks: the frequency, the weekly guidance and the GD template it
+ * came from. Shared by the program analysis and Today's weekly review.
+ */
+export async function loadProgramRuleDays(programId: string): Promise<{
+  days: ProgramRuleDay[];
+  daysPerWeek: number | undefined;
+  weeklyGuidance: unknown;
+  templateSlug: string | null;
+}> {
   const [program, days] = await Promise.all([
-    prisma.userProgram.findUnique({ where: { id: programId }, select: { daysPerWeek: true } }),
+    prisma.userProgram.findUnique({
+      where: { id: programId },
+      select: { daysPerWeek: true, weeklyGuidance: true, sourceTemplate: { select: { slug: true } } },
+    }),
     prisma.userProgramDay.findMany({
       where: { programId },
       orderBy: { dayIndex: "asc" },
@@ -51,5 +64,15 @@ export async function analyzeUserProgram(programId: string) {
     })),
   }));
 
-  return analyzeProgram(ruleDays, { sessionsPerWeek: program?.daysPerWeek });
+  return {
+    days: ruleDays,
+    daysPerWeek: program?.daysPerWeek,
+    weeklyGuidance: program?.weeklyGuidance ?? [],
+    templateSlug: program?.sourceTemplate?.slug ?? null,
+  };
+}
+
+export async function analyzeUserProgram(programId: string) {
+  const { days, daysPerWeek } = await loadProgramRuleDays(programId);
+  return analyzeProgram(days, { sessionsPerWeek: daysPerWeek });
 }

@@ -353,9 +353,9 @@ export default async function ProgressPage({ searchParams }: PageProps<"/app/pro
                 <MuscleVolumeBars rows={volume.rows} />
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-muted">
-                Séries de trabalho concluídas; as de apoio contam metade. Semanas de deload ficam de fora. A faixa de 10–20 é
-                uma referência para hipertrofia, não uma meta — programas com prioridades deixam alguns músculos abaixo de
-                propósito. Ombros somam deltoide anterior, lateral e posterior.
+                Séries de trabalho concluídas; as de apoio contam metade. Semanas de deload e a semana de entrada no
+                programa ficam de fora. A faixa de 10–20 é uma referência para hipertrofia, não uma meta — programas com
+                prioridades deixam alguns músculos abaixo de propósito. Ombros somam deltoide anterior, lateral e posterior.
               </p>
               <Link
                 href="/app/science/training-volume"

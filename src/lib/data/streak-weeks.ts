@@ -69,6 +69,12 @@ export interface StreakWeekRow extends StreakWeek {
   target: number;
   /** The enrollment the week is judged by, if any. */
   enrollmentId: string | null;
+  /**
+   * The program week whose guidance judged the week (the entry week and the
+   * week after a trained Thursday–Sunday entry week both read 1); null when
+   * the week has no program week yet. Absent without an enrollment.
+   */
+  guidanceWeek?: number | null;
 }
 
 /** The target a program sets for a full week (planWeek's): its trainable days, or the frequency when it repeats days. */
@@ -222,6 +228,7 @@ function judgeWeek(
     deload: effectiveDeload(guidance?.deload, e.deloadMondays, monday) && !lateBlockWorkout(monday, e, own, programWeek, allSessions),
     trained: weekSessions.length > 0,
     enrollmentId: e.id,
+    guidanceWeek: programWeek > 0 ? Math.max(1, programWeek - offset) : null,
   };
 }
 

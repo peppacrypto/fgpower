@@ -276,8 +276,16 @@ export interface WeekRow {
   trained: boolean;
   /** A program's Thursday–Sunday entry week (the streak's neutral week): it counts only when met, never against. */
   neutral?: boolean;
+  /** The week its program was activated in after Monday, short of its target (left out of the muscle averages). */
+  shortStart?: boolean;
   /** Monday-first offsets (0–6) of the São Paulo days with a counted workout (getWeekRows). */
   days?: number[];
+}
+
+/** Activated after the Monday of the week starting `monday` (a São Paulo day number), within that week. */
+export function startedAfterMonday(startedAt: Date, monday: number): boolean {
+  const day = dayNumberOf(startedAt);
+  return mondayOf(day) === monday && day > monday;
 }
 
 /** Full weeks a period spans, for "semanas na meta" (null: since the start). */
@@ -389,12 +397,16 @@ export interface MuscleVolume {
 /**
  * "Séries por músculo": each group's weekly working sets, averaged over the
  * complete weeks shown that were trained — never a deload week (light on
- * purpose) nor a program's entry week (short on purpose). Without such a
+ * purpose) nor a program's entry week (short on purpose): a Thursday–Sunday
+ * one (neutral), or one activated on Tuesday or Wednesday that fell short of
+ * its target (shortStart). Without such a
  * week yet, this week's sets so far ("parcial"). Rounded to half a set, and
  * judged against the builder's 10–20 guide (weekly-volume volumeStatus).
  */
 export function muscleVolume(muscleRows: readonly MuscleWeekRow[], columns: readonly WeekColumn[]): MuscleVolume {
-  const counted = columns.filter((c) => !c.current && c.trained && !c.deload && !c.neutral).map((c) => c.monday);
+  const counted = columns
+    .filter((c) => !c.current && c.trained && !c.deload && !c.neutral && !c.shortStart)
+    .map((c) => c.monday);
   const current = columns.find((c) => c.current);
   const partial = counted.length === 0 && current?.trained === true;
   const mondays = new Set(partial && current ? [current.monday] : counted);

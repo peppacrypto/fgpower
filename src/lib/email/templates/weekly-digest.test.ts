@@ -14,6 +14,7 @@ const base: DigestData = {
     { name: "Quadríceps", sets: 8.5 },
     { name: "Bíceps", sets: 4 },
   ],
+  gapLine: null,
   program: {
     name: "GD 1",
     week: 5,
@@ -77,10 +78,24 @@ describe("weekly digest", () => {
     expect(met).toContain("4/4 treinos · semana no alvo ✓");
   });
 
+  it("says the muscles under the plan before the volume line, only when there are some", () => {
+    const line = "Abaixo do plano: Isquiotibiais 6 de 8 · Glúteos (nenhuma série)";
+    const { text } = weeklyDigestEmail({ ...base, gapLine: line });
+    expect(text).toContain(line);
+    expect(text.indexOf(line)).toBeLessThan(text.indexOf("Volume: Peito 12"));
+    expect(weeklyDigestEmail(base).text).not.toContain("Abaixo do plano");
+  });
+
   it("escapes names", () => {
-    const { html } = weeklyDigestEmail({ ...base, firstName: "<script>alert(1)</script>", records: ["<b>x</b>"] });
+    const { html } = weeklyDigestEmail({
+      ...base,
+      firstName: "<script>alert(1)</script>",
+      records: ["<b>x</b>"],
+      gapLine: "Abaixo do plano: <i>y</i> (nenhuma série)",
+    });
     expect(html).not.toContain("<script>alert");
     expect(html).not.toContain("<b>x</b>");
+    expect(html).not.toContain("<i>y</i>");
     expect(html).toContain("&lt;script&gt;");
   });
 });

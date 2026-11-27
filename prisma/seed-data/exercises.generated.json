@@ -2559,7 +2559,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -2612,8 +2611,7 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "calves",
-   "hamstrings"
+   "calves"
   ],
   "media": [
    {
@@ -2725,8 +2723,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "forearms",
-   "hamstrings"
+   "forearms"
   ],
   "media": [
    {
@@ -2778,8 +2775,7 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "calves",
-   "hamstrings"
+   "calves"
   ],
   "media": [
    {
@@ -2940,8 +2936,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -3383,7 +3378,6 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -3444,7 +3438,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -3509,7 +3502,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -3566,7 +3558,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -3622,8 +3613,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -5154,8 +5144,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -5212,8 +5201,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -5546,7 +5534,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -5605,7 +5592,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -5666,7 +5652,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -5878,9 +5863,7 @@
   "primaryMuscles": [
    "glutes"
   ],
-  "secondaryMuscles": [
-   "hamstrings"
-  ],
+  "secondaryMuscles": [],
   "media": [
    {
     "kind": "IMAGE_START",
@@ -8200,8 +8183,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -10084,7 +10066,6 @@
    "abdominals",
    "abductors",
    "glutes",
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -12551,8 +12532,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -13089,8 +13069,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -13460,7 +13439,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -13519,7 +13497,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -13575,8 +13552,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -14043,8 +14019,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -15256,8 +15231,7 @@
   "secondaryMuscles": [
    "abdominals",
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -15316,8 +15290,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -15486,8 +15459,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -15546,8 +15518,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -16033,8 +16004,7 @@
   ],
   "secondaryMuscles": [
    "abdominals",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -16411,7 +16381,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "shoulders"
   ],
   "media": [
@@ -16740,8 +16709,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -17785,8 +17753,7 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "calves",
-   "hamstrings"
+   "calves"
   ],
   "media": [
    {
@@ -19943,7 +19910,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors",
    "traps"
   ],
@@ -20707,7 +20673,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "shoulders"
   ],
   "media": [
@@ -20967,7 +20932,6 @@
   ],
   "secondaryMuscles": [
    "abdominals",
-   "hamstrings",
    "quadriceps",
    "triceps"
   ],
@@ -21023,7 +20987,6 @@
   "secondaryMuscles": [
    "abdominals",
    "calves",
-   "hamstrings",
    "quadriceps",
    "triceps"
   ],
@@ -21728,7 +21691,6 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -21830,7 +21792,6 @@
   ],
   "secondaryMuscles": [
    "abdominals",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -22491,8 +22452,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -23648,8 +23608,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -24436,8 +24395,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -25672,8 +25630,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -25730,8 +25687,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -25791,7 +25747,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -26118,8 +26073,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -27267,7 +27221,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "shoulders"
   ],
   "media": [
@@ -28110,8 +28063,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -28436,7 +28388,6 @@
    "abdominals",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors",
    "shoulders",
    "triceps"
@@ -29153,9 +29104,7 @@
   "primaryMuscles": [
    "glutes"
   ],
-  "secondaryMuscles": [
-   "hamstrings"
-  ],
+  "secondaryMuscles": [],
   "media": [
    {
     "kind": "IMAGE_START",
@@ -29515,8 +29464,7 @@
   "secondaryMuscles": [
    "abdominals",
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -31616,7 +31564,6 @@
    "calves",
    "forearms",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -31728,7 +31675,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -36789,8 +36735,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -37144,9 +37089,7 @@
   "primaryMuscles": [
    "glutes"
   ],
-  "secondaryMuscles": [
-   "hamstrings"
-  ],
+  "secondaryMuscles": [],
   "media": [
    {
     "kind": "IMAGE_START",
@@ -37298,8 +37241,7 @@
   ],
   "secondaryMuscles": [
    "abductors",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -38313,8 +38255,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -38477,8 +38418,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -38580,7 +38520,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -38743,8 +38682,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -39192,8 +39130,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -39253,7 +39190,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -39765,8 +39701,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -39872,7 +39807,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "shoulders",
    "triceps"
   ],
@@ -39931,7 +39865,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -39989,7 +39922,6 @@
    "adductors",
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -40055,8 +39987,7 @@
    "abductors",
    "adductors",
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -40114,7 +40045,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -42747,7 +42677,6 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -43964,8 +43893,7 @@
    "abductors",
    "adductors",
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -46085,7 +46013,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -46196,8 +46123,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -46306,8 +46232,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -46768,7 +46693,6 @@
   "secondaryMuscles": [
    "calves",
    "glutes",
-   "hamstrings",
    "spinal-erectors"
   ],
   "media": [
@@ -47239,8 +47163,7 @@
   ],
   "secondaryMuscles": [
    "calves",
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -50287,8 +50210,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -52480,8 +52402,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -52535,8 +52456,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -52590,8 +52510,7 @@
    "quadriceps"
   ],
   "secondaryMuscles": [
-   "glutes",
-   "hamstrings"
+   "glutes"
   ],
   "media": [
    {
@@ -52646,7 +52565,6 @@
   ],
   "secondaryMuscles": [
    "glutes",
-   "hamstrings",
    "adductors"
   ],
   "media": [
@@ -52702,7 +52620,6 @@
   ],
   "secondaryMuscles": [
    "glutes",
-   "hamstrings",
    "adductors"
   ],
   "media": [
@@ -53142,7 +53059,6 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -53197,7 +53113,6 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "hamstrings",
    "quadriceps"
   ],
   "media": [
@@ -53907,7 +53822,6 @@
    "glutes"
   ],
   "secondaryMuscles": [
-   "hamstrings",
    "adductors"
   ],
   "media": [

@@ -10,7 +10,9 @@
 //        [--translations <dir of pt-BR batch .json files>] [--overwrite]
 //
 // The file has been corrected by hand since the first build — equipment tags,
-// movement patterns (L-content-movement-patterns), a few instructions — so a
+// movement patterns (L-content-movement-patterns), a few instructions, and the
+// muscle credit map (P02, docs/PROGRAMMING_RULES.md §1: no hamstring credit on
+// squats, lunges, hip thrusts and glute bridges) — so a
 // rerun keeps those fields (HAND_FIXED_FIELDS) for every slug already in it,
 // keeps the slugs the source no longer has, and otherwise adds new slugs and
 // refreshes the mapped fields. --overwrite rebuilds the file from the source
@@ -46,7 +48,15 @@ const SEED_DATA_DIR = path.join(process.cwd(), "prisma", "seed-data");
 const CATALOG_FILE = path.join(SEED_DATA_DIR, "exercises.generated.json");
 
 /** Fields fixed by hand in the generated file: a rerun keeps them for existing slugs unless --overwrite. */
-const HAND_FIXED_FIELDS = ["equipment", "movementPattern", "namePt", "instructionsEn", "instructionsPt"];
+const HAND_FIXED_FIELDS = [
+  "equipment",
+  "movementPattern",
+  "namePt",
+  "instructionsEn",
+  "instructionsPt",
+  "primaryMuscles",
+  "secondaryMuscles",
+];
 
 // --- muscle mapping (fedb tag -> our Muscle slug) -------------------------
 const MUSCLE_MAP = {

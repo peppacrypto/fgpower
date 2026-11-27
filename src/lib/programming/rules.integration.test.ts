@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { analyzeProgram, type ProgramRuleDay } from "./rules";
+import { analyzeProgram, plannedWeeklySets, type ProgramRuleDay } from "./rules";
 import { layOutWeek } from "./schedule";
 
 /**
@@ -87,5 +87,69 @@ describe("analyzeProgram on the seeded catalog (A-011)", () => {
         t.slug,
       ).toEqual([]);
     }
+  });
+});
+
+describe("P02 muscle credit in the seeded map", () => {
+  it("squats, leg press and hip thrusts hold no hamstrings row", async () => {
+    const rows = await prisma.exerciseMuscle.findMany({
+      where: { muscleId: "hamstrings", exercise: { slug: { in: ["leg-press", "hack-squat", "barbell-squat", "barbell-hip-thrust"] } } },
+      select: { exercise: { select: { slug: true } } },
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it("GD 1 plans its hamstrings from the hinges and curls alone, and the analysis doesn't call them low", async () => {
+    const t = await prisma.workoutTemplate.findUniqueOrThrow({
+      where: { slug: "gd-1" },
+      select: {
+        daysPerWeek: true,
+        days: {
+          orderBy: { dayIndex: "asc" },
+          select: {
+            dayIndex: true,
+            nameEn: true,
+            namePt: true,
+            exercises: {
+              select: {
+                exerciseId: true,
+                sets: true,
+                exercise: {
+                  select: {
+                    nameEn: true,
+                    namePt: true,
+                    category: true,
+                    movementPattern: { select: { id: true } },
+                    muscles: { select: { role: true, muscle: { select: { id: true, nameEn: true, namePt: true, group: true } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const muscles = (ex: (typeof t.days)[number]["exercises"][number], role: string) =>
+      ex.exercise.muscles.filter((m) => m.role === role).map(({ muscle }) => ({ id: muscle.id, nameEn: muscle.nameEn, namePt: muscle.namePt }));
+    const ruleDays: ProgramRuleDay[] = t.days.map((d) => ({
+      dayIndex: d.dayIndex,
+      nameEn: d.nameEn,
+      namePt: d.namePt,
+      exercises: d.exercises.map((ex) => ({
+        exerciseId: ex.exerciseId,
+        nameEn: ex.exercise.nameEn,
+        namePt: ex.exercise.namePt,
+        primaryMuscleGroups: ex.exercise.muscles.filter((m) => m.role === "PRIMARY").map((m) => m.muscle.group as never),
+        primaryMuscles: muscles(ex, "PRIMARY"),
+        secondaryMuscles: muscles(ex, "SECONDARY"),
+        movementPattern: ex.exercise.movementPattern?.id ?? null,
+        sets: ex.sets,
+        category: ex.exercise.category,
+      })),
+    }));
+    const hamstrings = plannedWeeklySets(ruleDays, t.daysPerWeek).find((m) => m.muscle.id === "hamstrings");
+    expect(hamstrings).toMatchObject({ direct: 8, fractional: 8 });
+    const feedback = analyzeProgram(ruleDays, { sessionsPerWeek: t.daysPerWeek });
+    expect(feedback.map((f) => f.code)).not.toContain("low-volume-hamstrings");
   });
 });

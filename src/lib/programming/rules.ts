@@ -123,7 +123,7 @@ function weeklySetsByMuscleGroup(days: ProgramRuleDay[]): Map<MuscleGroupTag, nu
   return totals;
 }
 
-interface MuscleVolume {
+export interface MuscleVolume {
   muscle: ProgramRuleMuscle;
   direct: number;
   fractional: number;
@@ -152,6 +152,23 @@ function weeklySetsByMuscle(days: ProgramRuleDay[]): Map<string, MuscleVolume> {
     }
   }
   return totals;
+}
+
+/**
+ * The program's planned weekly sets per muscle, counted as rule 1 judges them:
+ * training work only (no stretches or cardio), direct sets where the muscle is
+ * a prime mover plus SECONDARY_SET_CREDIT where it assists, scaled by how often
+ * each day comes around in a week (sessionsPerWeek / days; unscaled without
+ * it). Today's weekly review compares last week against these numbers.
+ */
+export function plannedWeeklySets(allDays: ProgramRuleDay[], sessionsPerWeek?: number): MuscleVolume[] {
+  const days = allDays.map((d) => ({ ...d, exercises: d.exercises.filter((e) => countsAsVolume(e.category)) }));
+  const perWeek = days.length > 0 && sessionsPerWeek ? Math.max(0, sessionsPerWeek) / days.length : 1;
+  return [...weeklySetsByMuscle(days).values()].map(({ muscle, direct, fractional }) => ({
+    muscle,
+    direct: direct * perWeek,
+    fractional: fractional * perWeek,
+  }));
 }
 
 function formatSets(n: number, locale: "en" | "pt"): string {
@@ -185,8 +202,8 @@ export function analyzeProgram(
   // Weekly volume scales by how often each day comes around: a plan that
   // repeats its days within the week (A/B at 3×) or spreads them over two
   // weeks is counted per real weekly session, matching the builder's volume
-  // strip (weekly-volume.ts). Legacy callers (no sessionsPerWeek) aren't scaled.
-  const perWeek = days.length > 0 && opts.sessionsPerWeek ? Math.max(0, opts.sessionsPerWeek) / days.length : 1;
+  // strip (weekly-volume.ts). Legacy callers (no sessionsPerWeek) aren't scaled
+  // (plannedWeeklySets).
 
   // 1. Weekly volume. With muscle-level data: per muscle — "high" on direct
   // sets, "low" on fractional sets (direct + half of the sets where the muscle
@@ -195,9 +212,7 @@ export function analyzeProgram(
   // Without it (legacy callers): per coarse muscle group, direct sets only.
   const hasMuscleData = days.every((d) => d.exercises.every((e) => Array.isArray(e.primaryMuscles)));
   if (hasMuscleData) {
-    for (const { muscle, direct: rawDirect, fractional: rawFractional } of weeklySetsByMuscle(days).values()) {
-      const direct = rawDirect * perWeek;
-      const fractional = rawFractional * perWeek;
+    for (const { muscle, direct, fractional } of plannedWeeklySets(allDays, opts.sessionsPerWeek)) {
       if (direct > 0 && fractional < LOW_WEEKLY_SETS) {
         feedback.push({
           code: `low-volume-${muscle.id}`,

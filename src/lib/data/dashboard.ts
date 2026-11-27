@@ -8,7 +8,11 @@ import { dayNumberOf, mondayOf, weekStartChoice } from "@/lib/training/day-rotat
 import { isPartialEntryWeek } from "@/lib/training/program-calendar";
 import { layOutWeek } from "@/lib/programming/schedule";
 import { trackOf, type ProgramTrack } from "@/lib/programming/tracks";
-import { HIGH_WEEKLY_DIRECT_SETS, LOW_WEEKLY_SETS, SECONDARY_SET_CREDIT } from "@/lib/programming/rules";
+import { HIGH_WEEKLY_DIRECT_SETS, LOW_WEEKLY_SETS, SECONDARY_SET_CREDIT, plannedWeeklySets } from "@/lib/programming/rules";
+import { loadProgramRuleDays } from "@/lib/programming/analyze";
+import { isGdSeries } from "@/lib/programming/gd-series";
+import { parseWeeklyGuidance } from "@/lib/training/week-guidance";
+import type { ReviewPlan } from "@/lib/training/week-review";
 import { RECENT_RECORDS_ORDER } from "./history";
 import { loadStreakInputs } from "./streak-data";
 import { entryWeekTrained as entryWeekHadWorkout, streakWeeksFrom, summarizeStreak } from "./streak-weeks";
@@ -436,16 +440,22 @@ export { HIGH_WEEKLY_DIRECT_SETS, LOW_WEEKLY_SETS, SECONDARY_SET_CREDIT };
 /**
  * Last week, closed out on Monday and Tuesday (W-129): the records set in its
  * workouts (dated by the workout, not by when it was saved: a workout left
- * open and saved later as done on its own day counts in that week) and the
+ * open and saved later as done on its own day counts in that week), the
  * working sets per muscle — direct (the muscle as a primary mover) and
  * fractional (plus half a set where it's a secondary one), the units
- * docs/PROGRAMMING_RULES.md judges volume in. Two small queries over one week.
+ * docs/PROGRAMMING_RULES.md judges volume in — and the plan those sets are
+ * judged against: the primary program of last week's latest workout, with
+ * its planned weekly sets per muscle (rules.ts plannedWeeklySets).
+ *
+ * `muscles` keeps the no-plan flags (low/high, as the review read before the
+ * plan); Today and the e-mail show lib/training/week-review reviewMuscles,
+ * which adds the plan's.
  */
 export async function getLastWeekReview(userId: string, now: Date = new Date()) {
   const thisWeekStart = startOfWeek(now);
   const lastWeekStart = startOfWeek(new Date(thisWeekStart.getTime() - 1));
   const lastWeek = { gte: lastWeekStart, lt: thisWeekStart };
-  const [records, muscles] = await Promise.all([
+  const [records, muscles, plan] = await Promise.all([
     prisma.exercisePersonalRecord.findMany({
       where: {
         userId,
@@ -456,8 +466,8 @@ export async function getLastWeekReview(userId: string, now: Date = new Date()) 
       orderBy: [{ achievedAt: "asc" }, { setLog: { exerciseLog: { sortOrder: "asc" } } }, { id: "asc" }],
       select: { exerciseId: true, exercise: { select: { namePt: true, slug: true } } },
     }),
-    prisma.$queryRaw<{ muscle: string; direct: bigint | number; secondary: bigint | number }[]>`
-      SELECT m."namePt" AS muscle,
+    prisma.$queryRaw<{ id: string; muscle: string; direct: bigint | number; secondary: bigint | number }[]>`
+      SELECT m.id AS id, m."namePt" AS muscle,
         count(*) FILTER (WHERE em.role = 'PRIMARY') AS direct,
         count(*) FILTER (WHERE em.role = 'SECONDARY') AS secondary
       FROM "SetLog" x
@@ -472,7 +482,8 @@ export async function getLastWeekReview(userId: string, now: Date = new Date()) 
         AND x."isCompleted" AND x."setType" <> 'WARMUP'
         -- Stretches and cardio aren't training volume (exercise-facets countsAsVolume).
         AND e.category NOT IN ('STRETCHING', 'CARDIO')
-      GROUP BY m."namePt"`,
+      GROUP BY m.id, m."namePt"`,
+    lastWeekPlan(userId, lastWeek, lastWeekStart),
   ]);
   const exercises = new Map<string, { namePt: string; slug: string }>();
   for (const r of records) if (!exercises.has(r.exerciseId)) exercises.set(r.exerciseId, r.exercise);
@@ -485,6 +496,7 @@ export async function getLastWeekReview(userId: string, now: Date = new Date()) 
         const direct = Number(m.direct);
         const sets = direct + Number(m.secondary) * SECONDARY_SET_CREDIT;
         return {
+          id: m.id,
           name: m.muscle,
           sets,
           direct,
@@ -493,5 +505,36 @@ export async function getLastWeekReview(userId: string, now: Date = new Date()) 
         };
       })
       .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "pt-BR")),
+    /** The program last week is judged against; null when no primary program was trained in it. */
+    plan,
+  };
+}
+
+/** The primary program of last week's latest workout with a working set, as week-review reads it. */
+async function lastWeekPlan(userId: string, lastWeek: { gte: Date; lt: Date }, lastWeekStart: Date): Promise<ReviewPlan | null> {
+  const session = await prisma.workoutSession.findFirst({
+    where: { userId, status: "COMPLETED", totalWorkingSets: { gt: 0 }, finishedAt: lastWeek, enrollment: { track: "primary" } },
+    orderBy: { finishedAt: "desc" },
+    select: { enrollment: { select: { id: true, startedAt: true, programId: true } } },
+  });
+  const enrollment = session?.enrollment;
+  if (!enrollment) return null;
+  const { days, daysPerWeek, weeklyGuidance, templateSlug } = await loadProgramRuleDays(enrollment.programId);
+  return {
+    enrollmentId: enrollment.id,
+    // Activated after last week's Monday (a Thursday–Sunday start is the streak's neutral week too).
+    startedMidWeek: dayNumberOf(enrollment.startedAt) > mondayOf(dayNumberOf(lastWeekStart)),
+    // A/B at 3×: every day comes round, but a real week is ABA or BAB, never the planned average.
+    rotates: daysPerWeek != null && daysPerWeek > days.length,
+    // 4 days at 3×: the days take more than a week to come round.
+    spreads: daysPerWeek != null && daysPerWeek < days.length,
+    gd: isGdSeries(templateSlug),
+    hasGuidance: parseWeeklyGuidance(weeklyGuidance).length > 0,
+    muscles: plannedWeeklySets(days, daysPerWeek).map((m) => ({
+      id: m.muscle.id,
+      name: m.muscle.namePt,
+      direct: m.direct,
+      fractional: m.fractional,
+    })),
   };
 }

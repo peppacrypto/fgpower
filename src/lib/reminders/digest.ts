@@ -7,6 +7,7 @@ import { getWeeklyStreak } from "@/lib/data/streak-data";
 import { signLink } from "@/lib/links/signed";
 import { dayNameWithoutWeekday, scheduleShifted, weekdayOfDayNo } from "@/lib/training/day-rotation";
 import { weeklyDigestEmail, type DigestData } from "@/lib/email/templates/weekly-digest";
+import { gapLine, planBasis, reviewGaps, reviewMuscles } from "@/lib/training/week-review";
 import type { LoadedReminderUser } from "./context";
 import { weekdaysLabel } from "./settings";
 
@@ -65,6 +66,9 @@ export async function buildDigest(user: LoadedReminderUser, userId: string, deli
   }
 
   const lastWeek = streak.lastWeek;
+  // Today's review line, word for word (lib/training/week-review).
+  const reviewRows = reviewMuscles(review.muscles, review.plan?.muscles ?? null, planBasis(lastWeek, review.plan));
+  const gaps = lastWeek ? gapLine(reviewGaps(reviewRows), Math.max(0, lastWeek.target - lastWeek.done)) : null;
   const data: DigestData = {
     firstName: user.profile?.displayName.trim().split(/\s+/)[0] || null,
     todayNo: ctx.todayNo,
@@ -74,6 +78,7 @@ export async function buildDigest(user: LoadedReminderUser, userId: string, deli
     streak: { current: streak.current, best: streak.best },
     records: review.recordExercises.map((e) => e.namePt),
     muscles: review.muscles.slice(0, 3).map((m) => ({ name: m.name, sets: m.sets })),
+    gapLine: gaps,
     program,
     block,
     urls: {

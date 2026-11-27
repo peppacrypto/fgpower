@@ -11,6 +11,7 @@ import { VOLUME_MUSCLES } from "@/lib/programming/exercise-facets";
 import {
   dateOfDayNumber,
   periodStartDate,
+  startedAfterMonday,
   type MuscleWeekRow,
   type ProgressPeriod,
   type SessionPerf,
@@ -239,19 +240,24 @@ export async function getWeekRows(userId: string, until: Date = new Date()): Pro
     trainedDays.set(monday, (trainedDays.get(monday) ?? new Set()).add(day - monday));
   }
   const rows = [...weeks, thisWeek];
-  return rows.map((w, i) => ({
-    days: [...(trainedDays.get(w.monday) ?? [])].sort((a, b) => a - b),
-    monday: w.monday,
-    enrollmentId: w.enrollmentId,
-    done: w.done,
-    target: w.target,
-    met: w.met || (w.deload === true && w.trained === true),
-    deload: w.deload === true,
-    current: i === rows.length - 1,
-    trained: w.trained === true,
-    // A Thursday–Sunday entry week (lib/training/streak): counts when met, never against.
-    neutral: w.neutral === true,
-  }));
+  return rows.map((w, i) => {
+    const met = w.met || (w.deload === true && w.trained === true);
+    return {
+      days: [...(trainedDays.get(w.monday) ?? [])].sort((a, b) => a - b),
+      monday: w.monday,
+      enrollmentId: w.enrollmentId,
+      done: w.done,
+      target: w.target,
+      met,
+      deload: w.deload === true,
+      current: i === rows.length - 1,
+      trained: w.trained === true,
+      // A Thursday–Sunday entry week (lib/training/streak): counts when met, never against.
+      neutral: w.neutral === true,
+      // The program judging the week started after its Monday and the week fell short: no average reads it.
+      shortStart: !met && inputs.enrollments.some((e) => e.id === w.enrollmentId && startedAfterMonday(e.startedAt, w.monday)),
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

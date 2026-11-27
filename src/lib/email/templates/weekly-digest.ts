@@ -19,6 +19,8 @@ export interface DigestData {
   records: string[];
   /** Top muscles by fractional working sets last week. */
   muscles: { name: string; sets: number }[];
+  /** Last week's muscles under the plan, as Today says it ("Abaixo do plano: …"); null without any. */
+  gapLine: string | null;
   program: {
     name: string;
     /** Program week (null in the entry week). */
@@ -99,6 +101,7 @@ export function weeklyDigestEmail(d: DigestData) {
     const more = d.records.length > 2 ? ` (+${d.records.length - 2})` : "";
     blocks.push({ type: "paragraph", text: `Recordes: ${shown}${more}` });
   }
+  if (d.gapLine) blocks.push({ type: "paragraph", text: d.gapLine });
   if (d.muscles.length > 0) {
     const top = d.muscles.slice(0, 3).map((m) => `${m.name} ${formatNumber(m.sets, 1)}`);
     blocks.push({ type: "paragraph", text: `Volume: ${top.join(" · ")} séries`, muted: true });

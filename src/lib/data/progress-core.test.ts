@@ -8,6 +8,7 @@ import {
   muscleVolume,
   periodStartDate,
   progressMode,
+  startedAfterMonday,
   summarizeConsistency,
   weekColumns,
   type LedgerWeek,
@@ -333,6 +334,31 @@ describe("trends (W-085)", () => {
     expect(v.rows[0]).toMatchObject({ sets: 11.5, direct: 11, status: "ok" });
     expect(v.rows[4]).toMatchObject({ sets: 3, status: "low" });
     expect(v.rows[1]).toMatchObject({ sets: 0, status: "none" });
+  });
+
+  it("muscleVolume: a program started mid-week that fell short of its target isn't averaged", () => {
+    const cols = weekColumns(
+      [row(0, 2, { shortStart: true }), row(1, 5), row(2, 5), row(3, 5), row(4, 1, { current: true })],
+      "all",
+    ).columns;
+    const muscles: MuscleWeekRow[] = [0, 1, 2, 3].map((i) => ({ monday: MON + i * 7, key: "peito", sets: i === 0 ? 4 : 10, direct: i === 0 ? 4 : 10 }));
+    const v = muscleVolume(muscles, cols);
+    // (10 + 10 + 10) / 3, not (4 + 10 + 10 + 10) / 4 = 8,5.
+    expect(v.basis).toEqual({ weeks: 3 });
+    expect(v.rows[0]).toMatchObject({ key: "peito", sets: 10 });
+    // Alone, with this week trained: this week so far.
+    const alone = weekColumns([row(0, 2, { shortStart: true }), row(1, 1, { current: true })], "all").columns;
+    expect(muscleVolume([{ monday: MON + 7, key: "peito", sets: 3, direct: 3 }], alone).basis).toBe("parcial");
+  });
+
+  it("startedAfterMonday: activated within the week, after its Monday", () => {
+    // 2026-09-28 is a Monday; 15:00Z is midday in São Paulo.
+    const monday = dayNumberOf(new Date("2026-09-28T15:00:00Z"));
+    expect(mondayOf(monday)).toBe(monday);
+    expect(startedAfterMonday(new Date("2026-09-30T15:00:00Z"), monday)).toBe(true);
+    expect(startedAfterMonday(new Date("2026-09-28T15:00:00Z"), monday)).toBe(false);
+    expect(startedAfterMonday(new Date("2026-10-07T15:00:00Z"), monday)).toBe(false);
+    expect(startedAfterMonday(new Date("2026-09-23T15:00:00Z"), monday)).toBe(false);
   });
 
   it("muscleVolume: this week so far when no complete week counts yet — and nothing untrained", () => {

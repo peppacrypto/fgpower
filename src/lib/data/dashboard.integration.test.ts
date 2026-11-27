@@ -5,6 +5,8 @@ import { startOfWeek } from "@/lib/training/week";
 import { getActiveEnrollment, getLastWeekReview, getTodayHabit } from "./dashboard";
 import { getSessionRirTargets } from "./workout-session";
 import { getUpcomingPlan } from "@/lib/data/upcoming";
+import { getWeeklyStreak } from "./streak-data";
+import { planBasis, reviewMuscles } from "@/lib/training/week-review";
 
 /**
  * Today's habit reads against the real local Postgres, at a fixed "now" (a
@@ -17,6 +19,7 @@ import { getUpcomingPlan } from "@/lib/data/upcoming";
 const RUN_ID = `dashboard-${Date.now()}`;
 const GD_USER = `${RUN_ID}-gd`;
 const ABC_USER = `${RUN_ID}-abc`;
+const AB_USER = `${RUN_ID}-ab`;
 const DAY_MS = 86_400_000;
 /** Monday noon (São Paulo) of the current calendar week: "now" for every read here. */
 const NOW = new Date(startOfWeek(new Date()).getTime() + 12 * 3_600_000);
@@ -57,7 +60,7 @@ async function workout(p: { day: number; at: Date; programWeek: number; sets?: {
 }
 
 beforeAll(async () => {
-  for (const id of [GD_USER, ABC_USER]) {
+  for (const id of [GD_USER, ABC_USER, AB_USER]) {
     await prisma.user.create({ data: { id, name: id, email: `${id}@fgpower.test`, emailVerified: true } });
   }
   await prisma.profile.create({ data: { userId: GD_USER, displayName: "GD", daysPerWeek: 5, preferredDays: [] } });
@@ -127,7 +130,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.user.deleteMany({ where: { id: { in: [GD_USER, ABC_USER] } } });
+  await prisma.user.deleteMany({ where: { id: { in: [GD_USER, ABC_USER, AB_USER] } } });
   await prisma.$disconnect();
 });
 
@@ -178,6 +181,79 @@ describe("last week's review (W-129)", () => {
     expect(muscle("Tríceps")).toMatchObject({ sets: 1.5, direct: 0, low: false });
     expect(muscle("Quadríceps")).toMatchObject({ sets: 5, direct: 5, low: false });
     expect(review.muscles[0].name).toBe("Quadríceps");
+  });
+
+  it("every muscle row carries its id", async () => {
+    const review = await getLastWeekReview(GD_USER, NOW);
+    expect(review.muscles.find((m) => m.name === "Peitoral")?.id).toBe("chest");
+    expect(review.muscles.every((m) => typeof m.id === "string" && m.id.length > 0)).toBe(true);
+  });
+
+  it("returns the plan of last week's program, and the review flags what fell short of it", async () => {
+    const review = await getLastWeekReview(GD_USER, NOW);
+    expect(review.plan).toMatchObject({ enrollmentId: gd.enrollmentId, startedMidWeek: false, rotates: false, gd: true, hasGuidance: true });
+    const planned = (id: string) => review.plan?.muscles.find((m) => m.id === id);
+    // Five days, each with bench press and leg extension at the default 3 sets.
+    expect(planned("chest")).toMatchObject({ name: "Peitoral", direct: 15, fractional: 15 });
+    expect(planned("quadriceps")).toMatchObject({ name: "Quadríceps", direct: 15, fractional: 15 });
+    // Last week was program week 4 of GD 1 (a full-volume week): compared with the plan.
+    const streak = await getWeeklyStreak(GD_USER, NOW);
+    expect(streak.lastWeek).toMatchObject({ enrollmentId: gd.enrollmentId, guidanceWeek: 4 });
+    const basis = planBasis(streak.lastWeek, review.plan);
+    expect(basis).toBe("plan");
+    const rows = reviewMuscles(review.muscles, review.plan?.muscles ?? null, basis);
+    expect(rows.slice(0, 2).map((r) => [r.name, r.sets, r.planned, r.flag])).toEqual([
+      ["Peitoral", 3, 15, "under"],
+      ["Quadríceps", 5, 15, "under"],
+    ]);
+  });
+
+  it("no plan without a primary program trained last week", async () => {
+    expect((await getLastWeekReview(ABC_USER, NOW)).plan).toBeNull();
+  });
+
+  it("an A/B plan at 3×, activated last Wednesday: a mid-week start that rotates its days; squats credit no hamstrings (P02)", async () => {
+    const legPress = (await prisma.exercise.findUniqueOrThrow({ where: { slug: "leg-press" } })).id;
+    const program = await prisma.userProgram.create({
+      data: {
+        userId: AB_USER,
+        name: "A/B",
+        status: "ACTIVE",
+        daysPerWeek: 3,
+        days: { create: ["Treino A", "Treino B"].map((name, dayIndex) => ({ name, dayIndex, exercises: { create: [{ exerciseId: legPress, sortOrder: 0 }] } })) },
+      },
+      include: { days: { orderBy: { dayIndex: "asc" } } },
+    });
+    const enrollment = await prisma.programEnrollment.create({
+      data: { userId: AB_USER, programId: program.id, status: "ACTIVE", startedAt: at(1, 2), programSnapshot: {} },
+    });
+    const s = await prisma.workoutSession.create({
+      data: {
+        userId: AB_USER,
+        enrollmentId: enrollment.id,
+        programId: program.id,
+        programDayId: program.days[0].id,
+        name: "Treino A",
+        status: "COMPLETED",
+        startedAt: new Date(at(1, 3).getTime() - 3_600_000),
+        finishedAt: at(1, 3),
+        totalWorkingSets: 3,
+        programWeek: 1,
+      },
+    });
+    const log = await prisma.workoutExerciseLog.create({
+      data: { sessionId: s.id, userId: AB_USER, exerciseId: legPress, sortOrder: 0, prescribedSets: 3, repMin: 8, repMax: 12, restSeconds: 90 },
+    });
+    for (let n = 1; n <= 3; n++) {
+      await prisma.setLog.create({
+        data: { userId: AB_USER, sessionId: s.id, exerciseLogId: log.id, exerciseId: legPress, setNumber: n, weightKg: 100, reps: 10, isCompleted: true },
+      });
+    }
+    const review = await getLastWeekReview(AB_USER, NOW);
+    expect(review.plan).toMatchObject({ enrollmentId: enrollment.id, startedMidWeek: true, rotates: true, gd: false, hasGuidance: false });
+    expect(review.muscles.map((m) => m.name)).toContain("Quadríceps");
+    expect(review.muscles.map((m) => m.name)).not.toContain("Isquiotibiais");
+    expect(review.plan?.muscles.map((m) => m.id)).not.toContain("hamstrings");
   });
 
   it("dates records by their workout, not by when they were saved", async () => {

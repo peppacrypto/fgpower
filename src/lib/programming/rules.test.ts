@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeProgram, type ProgramRuleDay, type ProgramRuleExercise } from "./rules";
+import { analyzeProgram, plannedWeeklySets, type ProgramRuleDay, type ProgramRuleExercise } from "./rules";
 
 function exercise(overrides: Partial<ProgramRuleExercise>): ProgramRuleExercise {
   return {
@@ -292,5 +292,53 @@ describe("analyzeProgram — missing horizontal pull", () => {
     ];
     const feedback = analyzeProgram(days);
     expect(feedback.some((f) => f.code === "no-horizontal-pull")).toBe(false);
+  });
+});
+
+describe("plannedWeeklySets — the plan Today's weekly review compares against", () => {
+  const legs = (primary: (typeof QUADS)[], secondary: (typeof QUADS)[], sets: number, category?: string) =>
+    exercise({ primaryMuscleGroups: ["LEGS"], primaryMuscles: primary, secondaryMuscles: secondary, sets, category });
+  const byId = (rows: ReturnType<typeof plannedWeeklySets>) =>
+    Object.fromEntries(rows.map((r) => [r.muscle.id, { direct: r.direct, fractional: r.fractional }]));
+
+  it("counts direct sets in full and half a set where the muscle assists", () => {
+    const days: ProgramRuleDay[] = [
+      { dayIndex: 0, nameEn: "A", namePt: "A", exercises: [legs([QUADS], [GLUTES], 4), legs([HAMS], [], 3)] },
+      { dayIndex: 1, nameEn: "B", namePt: "B", exercises: [legs([GLUTES], [HAMS], 2)] },
+    ];
+    expect(byId(plannedWeeklySets(days))).toEqual({
+      quadriceps: { direct: 4, fractional: 4 },
+      glutes: { direct: 2, fractional: 4 },
+      hamstrings: { direct: 3, fractional: 4 },
+    });
+  });
+
+  it("a muscle listed as primary and secondary on one exercise counts once", () => {
+    const days: ProgramRuleDay[] = [{ dayIndex: 0, nameEn: "A", namePt: "A", exercises: [legs([QUADS], [QUADS], 3)] }];
+    expect(byId(plannedWeeklySets(days))).toEqual({ quadriceps: { direct: 3, fractional: 3 } });
+  });
+
+  it("stretches and cardio are not planned volume", () => {
+    const days: ProgramRuleDay[] = [
+      {
+        dayIndex: 0,
+        nameEn: "A",
+        namePt: "A",
+        exercises: [legs([QUADS], [], 3), legs([HAMS], [], 4, "STRETCHING"), legs([CALVES], [], 2, "CARDIO")],
+      },
+    ];
+    expect(byId(plannedWeeklySets(days))).toEqual({ quadriceps: { direct: 3, fractional: 3 } });
+  });
+
+  it("an A/B plan run 3×/week scales each day by 1.5", () => {
+    const days: ProgramRuleDay[] = [
+      { dayIndex: 0, nameEn: "A", namePt: "A", exercises: [legs([QUADS], [GLUTES], 4)] },
+      { dayIndex: 1, nameEn: "B", namePt: "B", exercises: [legs([HAMS], [], 2)] },
+    ];
+    expect(byId(plannedWeeklySets(days, 3))).toEqual({
+      quadriceps: { direct: 6, fractional: 6 },
+      glutes: { direct: 0, fractional: 3 },
+      hamstrings: { direct: 3, fractional: 3 },
+    });
   });
 });

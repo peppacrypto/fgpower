@@ -78,6 +78,14 @@ import { nudgeDaysLeft } from "@/lib/training/streak-nudge";
 import { WeekReviewFrame } from "./week-review";
 import { WEEK_REVIEW_COOKIE, WEEK_START_COOKIE, readWeekStart } from "./week-start";
 import { getEnrollmentProgress } from "@/lib/data/user-programs";
+import {
+  UNDER_PLAN_MIN_SETS,
+  UNDER_PLAN_SHARE,
+  gapLine,
+  planBasis,
+  reviewGaps,
+  reviewMuscles,
+} from "@/lib/training/week-review";
 import { NotificationsBell } from "@/components/nav/notifications-bell";
 import { TeamStrip } from "./team-strip";
 import { FatigueCard } from "./fatigue-card";
@@ -365,6 +373,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/app/today"
   });
   const series = seriesPosition(templateSlug);
   const lastWeekRow = streak.lastWeek;
+  // Last week's sets per muscle against its program (lib/training/week-review): flagged muscles first, none dropped.
+  const reviewBasis = review ? planBasis(lastWeekRow, review.plan) : "none";
+  const reviewRows = review ? reviewMuscles(review.muscles, review.plan?.muscles ?? null, reviewBasis) : [];
+  const reviewGapRows = reviewGaps(reviewRows);
+  const reviewGapLine = lastWeekRow
+    ? gapLine(reviewGapRows, Math.max(0, lastWeekRow.target - lastWeekRow.done))
+    : null;
 
   // The optional prompts — at most one per visit: the fatigue signal (W-128), else today's
   // weigh-in (W-083), else the team invite (W-139). The fatigue card waits while a workout is
@@ -653,21 +668,30 @@ export default async function TodayPage({ searchParams }: PageProps<"/app/today"
                   </>
                 )}
               </li>
+              {reviewGapLine ? <li data-week-review-gaps>{reviewGapLine}</li> : null}
             </ul>
-            {review.muscles.length > 0 ? (
+            {reviewRows.length > 0 ? (
               <details className="group/muscles mt-3 border-t border-border">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
-                  Séries por músculo
+                  <span>
+                    Séries por músculo
+                    {reviewGapRows.length > 0 ? (
+                      <span className="font-normal text-warning"> · {reviewGapRows.length} abaixo do plano</span>
+                    ) : null}
+                  </span>
                   <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open/muscles:rotate-180" aria-hidden />
                 </summary>
-                <ul className="grid grid-cols-1 gap-x-6 pb-1 min-[420px]:grid-cols-2">
-                  {review.muscles.slice(0, 8).map((m) => (
-                    <li key={m.name} className="flex items-baseline justify-between gap-3 border-t border-border py-2 text-sm">
+                <ul className="grid grid-cols-1 gap-x-6 pb-1 sm:grid-cols-2">
+                  {reviewRows.map((m) => (
+                    <li key={m.id} className="flex items-baseline justify-between gap-3 border-t border-border py-2 text-sm">
                       <span className="min-w-0 truncate">{m.name}</span>
                       <span className="shrink-0 tabular-nums">
                         <span className="font-semibold">{formatNumber(m.sets, 1)}</span>
-                        {m.low ? <span className="ml-1 text-[13px] text-muted">· abaixo de {LOW_WEEKLY_SETS}</span> : null}
-                        {m.high ? (
+                        {m.planned != null ? <span className="text-muted"> de {formatNumber(m.planned, 1)}</span> : null}
+                        {m.flag === "zero" ? <span className="ml-1 text-[13px] text-warning">· nenhuma série</span> : null}
+                        {m.flag === "under" ? <span className="ml-1 text-[13px] text-warning">· abaixo do plano</span> : null}
+                        {m.flag === "low" ? <span className="ml-1 text-[13px] text-muted">· abaixo de {LOW_WEEKLY_SETS}</span> : null}
+                        {m.flag === "high" ? (
                           <span className="ml-1 text-[13px] text-muted">· acima de {HIGH_WEEKLY_DIRECT_SETS} diretas</span>
                         ) : null}
                       </span>
@@ -675,8 +699,11 @@ export default async function TodayPage({ searchParams }: PageProps<"/app/today"
                   ))}
                 </ul>
                 <p className="pb-2 text-[13px] text-muted">
-                  Séries diretas, mais meia série onde o músculo só ajuda. Referência do app: abaixo de{" "}
-                  {LOW_WEEKLY_SETS} é pouco; acima de {HIGH_WEEKLY_DIRECT_SETS} diretas é muito.{" "}
+                  Séries diretas, mais meia série onde o músculo só ajuda.{" "}
+                  {reviewBasis === "plan"
+                    ? `“de N” é o que o programa pede na semana. Marcamos o músculo que ficou pelo menos ${UNDER_PLAN_MIN_SETS} séries e ${Math.round(UNDER_PLAN_SHARE * 100)}% abaixo. `
+                    : ""}
+                  Referência do app: abaixo de {LOW_WEEKLY_SETS} é pouco; acima de {HIGH_WEEKLY_DIRECT_SETS} diretas é muito.{" "}
                   <Link href="/app/science/training-volume" className="font-semibold text-accent underline underline-offset-[3px]">
                     Volume
                   </Link>
