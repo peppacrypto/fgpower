@@ -161,6 +161,75 @@ describe("suggestFor", () => {
   });
 });
 
+describe("suggestFor with a per-row plan (after different loads, P18)", () => {
+  // Last time 60 × 10, 65 × 9, 70 × 8: "Repita as cargas · busque 9 reps".
+  const previous = [
+    { weightKg: 60, reps: 10 },
+    { weightKg: 65, reps: 9 },
+    { weightKg: 70, reps: 8 },
+  ];
+  const pyramid = { kind: "hold" as const, loadKg: 70, targetReps: 9, rowLoadsKg: [60, 65, 70] };
+  const ctx = { previous, target: pyramid };
+  const row = (n: number, above: Parameters<typeof suggestFor>[2] = null, c: Parameters<typeof suggestFor>[3] = ctx) =>
+    suggestFor("PRESCRIBED", n, above, c);
+
+  it("gives each row its own planned load, never fewer reps than last time at that load", () => {
+    expect([1, 2, 3].map((n) => row(n))).toEqual([
+      { weightKg: 60, reps: 10 },
+      { weightKg: 65, reps: 9 },
+      { weightKg: 70, reps: 9 },
+    ]);
+  });
+
+  it("a row done at its planned load leaves the rows below on their own plan, even with the row between still empty", () => {
+    expect(row(2, { weightKg: 60, reps: 10, ordinal: 1 }).weightKg).toBe(65);
+    expect(row(3, { weightKg: 60, reps: 10, ordinal: 1 }).weightKg).toBe(70);
+    expect(row(3, { weightKg: 65, reps: 9, ordinal: 2 }).weightKg).toBe(70);
+  });
+
+  it("what the user just lifted carries down across rows that share a planned load", () => {
+    const flat = { previous, target: { kind: "decrease" as const, loadKg: 70, targetReps: 9, rowLoadsKg: [60, 70, 70] } };
+    expect(row(3, { weightKg: 72.5, reps: 9, ordinal: 2 }, flat).weightKg).toBe(72.5);
+    // A different load in row 1 stays in row 1.
+    expect(row(2, { weightKg: 62.5, reps: 10, ordinal: 1 }, flat).weightKg).toBe(70);
+    expect(row(3, { weightKg: 62.5, reps: 10, ordinal: 1 }, flat).weightKg).toBe(70);
+    const even = { previous, target: { kind: "hold" as const, loadKg: 75, targetReps: 8, rowLoadsKg: [75, 75, 75] } };
+    expect(row(2, { weightKg: 77.5, reps: 8, ordinal: 1 }, even).weightKg).toBe(77.5);
+    // A load from a row of unknown position (an extra) always carries.
+    expect(row(3, { weightKg: 50, reps: 12 }).weightKg).toBe(50);
+  });
+
+  it("rows past the plan take its last load; extras ignore it", () => {
+    expect(row(4)).toEqual({ weightKg: 70, reps: 9 });
+    expect(suggestFor("EXTRA", 1, null, { previous: [...previous, { weightKg: 40, reps: 15, isExtra: true }], target: pyramid })).toEqual({
+      weightKg: 40,
+      reps: 15,
+    });
+  });
+
+  it("a step back floors the rows it leaves at last time's load", () => {
+    // Last time 60 × 10, 70 × 8, 80 × 5: "↓ Volte para 70 kg · busque 9 reps".
+    const last = [
+      { weightKg: 60, reps: 10 },
+      { weightKg: 70, reps: 8 },
+      { weightKg: 80, reps: 5 },
+    ];
+    const back = { kind: "decrease" as const, loadKg: 70, targetReps: 9, rowLoadsKg: [60, 70, 70] };
+    expect([1, 2, 3].map((n) => suggestFor("PRESCRIBED", n, null, { previous: last, target: back }))).toEqual([
+      { weightKg: 60, reps: 10 },
+      { weightKg: 70, reps: 9 },
+      { weightKg: 70, reps: 9 },
+    ]);
+  });
+
+  it("without a plan nothing changes: the row above always carries", () => {
+    const one = { previous, target: { kind: "hold" as const, loadKg: 70, targetReps: 9 } };
+    expect(row(3, { weightKg: 60, reps: 10, ordinal: 1 }, one).weightKg).toBe(60);
+    expect(row(1, null, one).weightKg).toBe(70);
+    expect(row(1, null, { previous, target: { ...one.target, rowLoadsKg: [] } }).weightKg).toBe(70);
+  });
+});
+
 describe("bodyweight exercises", () => {
   it("are the BODYWEIGHT and NONE equipment categories", () => {
     expect(isBodyweightEquipment("BODYWEIGHT")).toBe(true);
@@ -419,6 +488,56 @@ describe("adviceFromLastTime", () => {
     );
   });
 
+  it("rewrites the wording after different loads into seconds too", () => {
+    const sec = (headline: string, reason: string) => {
+      const a = adviceInSeconds({ headline, reason });
+      return `${a.headline} | ${a.reason}`.replace(/\u00a0/g, " ");
+    };
+    expect(sec("Repita as cargas · busque 23 reps", "Quando fizer 30 reps em todas, use 12,5 kg em todas as séries")).toBe(
+      "Repita as cargas · segure 23 s | Quando segurar 30 s em todas, use 12,5 kg em todas as séries",
+    );
+    expect(sec("Repita as cargas · complete 20 reps", "Alguma série ficou abaixo de 20 reps")).toBe(
+      "Repita as cargas · segure 20 s | Alguma série ficou abaixo de 20 s",
+    );
+    expect(
+      sec("↓ Volte para 10 kg · busque 21 reps", "Com 12,5 kg ficou abaixo de 20 reps: 10 kg e mais reps antes de subir de novo"),
+    ).toBe("↓ Volte para 10 kg · segure 21 s | Com 12,5 kg ficou abaixo de 20 s: 10 kg e mais segundos antes de subir de novo");
+    expect(
+      sec("↓ Sem carga extra · busque 25 reps", "Com 5 kg ficou abaixo de 20 reps: sem carga extra e mais reps antes de voltar a ela"),
+    ).toBe("↓ Sem carga extra · segure 25 s | Com 5 kg ficou abaixo de 20 s: sem carga extra e mais segundos antes de voltar a ela");
+    expect(
+      sec("↓ Volte para 7,5 kg · busque 20 reps", "Nenhuma carga ficou em 20+ reps: um degrau abaixo da mais leve em todas as séries"),
+    ).toBe("↓ Volte para 7,5 kg · segure 20 s | Nenhuma carga ficou em 20+ s: um degrau abaixo da mais leve em todas as séries");
+  });
+
+  it("after different loads, carries each row's load and speaks in seconds for a hold", () => {
+    const pyramid = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed: { repMin: 8, repMax: 10, rirTarget: 2 },
+      lastTime: { sets: [...done(60, [10]), ...done(65, [9]), ...done(70, [8])], prescribedSets: 3 },
+      grid: additiveGrid(2.5),
+    });
+    expect(pyramid).toMatchObject({ kind: "hold", loadKg: 70, targetReps: 9, rowLoadsKg: [60, 65, 70] });
+    expect(pyramid?.headline).toBe("Repita as cargas · busque 9 reps");
+
+    const pinch = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed: { repMin: 20, repMax: 30, rirTarget: 1 },
+      lastTime: {
+        sets: [
+          { weightKg: 10, reps: 30, rir: null, isExtra: false },
+          { weightKg: 12.5, reps: 22, rir: null, isExtra: false },
+          { weightKg: 12.5, reps: 18, rir: null, isExtra: false },
+        ],
+        prescribedSets: 3,
+      },
+      grid: additiveGrid(2.5),
+      timed: true,
+    });
+    expect(pinch).toMatchObject({ kind: "hold", loadKg: 12.5, targetReps: 20, rowLoadsKg: [10, 12.5, 12.5] });
+    expect(pinch?.headline.replace(/\u00a0/g, " ")).toBe("Repita as cargas · segure 20 s");
+  });
+
   it("links each strategy to its science page", () => {
     expect(progressionPrincipleSlug(null)).toBe("double-progression");
     expect(progressionPrincipleSlug("LINEAR_LOAD")).toBe("progressive-overload");
@@ -450,6 +569,68 @@ describe("adviceFromLastTime", () => {
     expect(a).toMatchObject({ kind: "hold", loadKg: 90 }); // 100 * 0.9, snapped to the 2.5 step
     expect(a?.headline).toContain("Volta após pausa");
     expect(`${a?.headline} ${a?.reason}`).not.toMatch(/Suba/);
+  });
+
+  it("a deload after different loads keeps each row's own load, never the heaviest in every row", () => {
+    const a = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed,
+      lastTime: { sets: [...done(60, [8]), ...done(65, [8]), ...done(70, [8])], prescribedSets: 3 },
+      grid: additiveGrid(2.5),
+      deload: true,
+    });
+    expect(a).toMatchObject({ kind: "hold", loadKg: 70, targetReps: null, rowLoadsKg: [60, 65, 70] });
+    expect(a?.headline).toBe("Semana leve · mantenha as cargas");
+    expect(a?.reason).toBe("Deload: mesmas cargas, pare com 3+ reps na reserva — nada de subir esta semana.");
+    // One load: unchanged, no per-row plan.
+    const one = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed,
+      lastTime: { sets: done(60, [8, 8, 8]), prescribedSets: 3 },
+      grid: additiveGrid(2.5),
+      deload: true,
+    });
+    expect(one?.headline).toBe("Semana leve · mantenha 60\u00a0kg");
+    expect(one?.rowLoadsKg).toBeUndefined();
+  });
+
+  it("a set logged at 0 kg on loaded equipment is no lighter row: deload and ease-back give it the top load", () => {
+    const sets = [...done(60, [10]), ...done(0, [9]), ...done(70, [8])];
+    const held = adviceFromLastTime({ strategy: "DOUBLE", prescribed, lastTime: { sets, prescribedSets: 3 }, grid: additiveGrid(2.5), deload: true });
+    expect(held?.rowLoadsKg).toEqual([60, 70, 70]);
+    const back = adviceFromLastTime({ strategy: "DOUBLE", prescribed, lastTime: { sets, prescribedSets: 3 }, grid: additiveGrid(2.5), easeBack: true });
+    expect(back?.rowLoadsKg).toEqual([55, 62.5, 62.5]);
+    // Only a blank load: one load after all, no per-row plan.
+    const blank = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed,
+      lastTime: { sets: [...done(70, [8]), ...done(0, [8]), ...done(70, [8])], prescribedSets: 3 },
+      grid: additiveGrid(2.5),
+      deload: true,
+    });
+    expect(blank?.rowLoadsKg).toBeUndefined();
+  });
+
+  it("an ease-back after different loads eases each row on the grid", () => {
+    const a = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed,
+      lastTime: { sets: [...done(60, [8]), ...done(100, [8]), ...done(0, [8])], prescribedSets: 3 },
+      grid: additiveGrid(2.5),
+      easeBack: true,
+    });
+    // The blank (0 kg) row takes the top load's ease, not 0.
+    expect(a).toMatchObject({ kind: "hold", loadKg: 90, targetReps: null, rowLoadsKg: [55, 90, 90] });
+    expect(a?.headline).toBe("Volta após pausa · ~90% de cada carga");
+    const one = adviceFromLastTime({
+      strategy: "DOUBLE",
+      prescribed,
+      lastTime: { sets: done(100, [8, 8]), prescribedSets: 2 },
+      grid: additiveGrid(2.5),
+      easeBack: true,
+    });
+    expect(one?.headline).toBe("Volta após pausa · 90\u00a0kg");
+    expect(one?.rowLoadsKg).toBeUndefined();
   });
 
   it("deload wins over ease-back, and neither touches a bodyweight lift (no load to ease)", () => {

@@ -81,6 +81,18 @@ describe("Na próxima (the workout screen's rule on this session's sets)", () =>
   it("every prescribed set at the top of the range raises it", () => {
     expect(advise([[30, 12], [30, 12]], 2)).toMatchObject({ kind: "increase", loadKg: 32.5 });
   });
+
+  it("a pyramid finished today repeats its loads, never the heaviest in every set (P18)", () => {
+    const a = advise([[60, 10], [65, 9], [70, 8]], 3);
+    expect(a).toMatchObject({ kind: "hold", rowLoadsKg: [60, 65, 70] });
+    expect(a?.headline).toBe("Repita as cargas · busque 9 reps");
+  });
+
+  it("a cut after a missed set goes back to the load the user cut to (P18)", () => {
+    const a = advise([[80, 8], [80, 5], [75, 8]], 3);
+    expect(a).toMatchObject({ kind: "decrease", loadKg: 75 });
+    expect(nb(a?.headline ?? "")).toBe("↓ Volte para 75 kg · busque 9 reps");
+  });
 });
 
 describe("setsText", () => {

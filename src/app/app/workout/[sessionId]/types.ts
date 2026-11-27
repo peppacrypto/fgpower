@@ -54,6 +54,8 @@ export interface ExecutionExerciseLog {
     targetReps: number | null;
     headline: string;
     reason: string;
+    /** After a session with different loads: each prescribed row's own load, in order (else every row takes loadKg). */
+    rowLoadsKg?: number[] | null;
     /** "por quê?": the science page of the exercise's progression strategy. */
     whyHref: string | null;
   } | null;

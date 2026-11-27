@@ -69,18 +69,29 @@ export function suggestProgression(
   }
 
   const load = currentTopLoad(lastSession);
+  // Sets done with different loads are a verdict of their own, before any range
+  // check: reps (or RIR) at one load say nothing about another (P18). next-load
+  // then judges each load on its own sets.
+  const uneven = !sameLoad(lastSession, load);
 
   switch (strategy) {
     case "DOUBLE":
+      if (uneven) return unevenLoads(strategy);
       return suggestDouble(prescribed, lastSession, load, loadIncrementKg);
     case "LINEAR_LOAD":
+      if (uneven) return unevenLoads(strategy);
       return suggestLinear(prescribed, lastSession, load, loadIncrementKg);
     case "REPETITION":
+      if (uneven) return unevenLoads(strategy);
       // Load never changes; the UI encourages adding reps at the same load.
       return { strategy, progressionAvailable: false, suggestedLoadKg: null, reasonKey: "within-rep-range-add-reps" };
     case "RIR_BASED":
       return suggestRirBased(prescribed, lastSession, load, loadIncrementKg);
   }
+}
+
+function unevenLoads(strategy: ProgressionStrategy): ProgressionSuggestion {
+  return { strategy, progressionAvailable: false, suggestedLoadKg: null, reasonKey: "uneven-loads" };
 }
 
 function suggestDouble(
@@ -98,11 +109,6 @@ function suggestDouble(
   const rirTarget = prescribed.rirTarget;
   const rirOk = rirTarget == null || sets.every((s) => s.rir == null || s.rir >= rirTarget - 0.5);
 
-  // The top of the range only counts when every set was done with the load
-  // that's being raised (a lighter back-off set didn't earn it).
-  if (allAtCeiling && !sameLoad(sets, load)) {
-    return { strategy: "DOUBLE", progressionAvailable: false, suggestedLoadKg: null, reasonKey: "uneven-loads" };
-  }
   if (allAtCeiling && !rirOk && rirTarget != null) {
     const logged = sets.filter((s) => s.rir != null);
     const avgRir = logged.reduce((sum, s) => sum + (s.rir as number), 0) / Math.max(1, logged.length);
@@ -139,23 +145,14 @@ function suggestLinear(
   load: number,
   increment: number,
 ): ProgressionSuggestion {
+  // One load here: different loads were caught before (uneven-loads, A-055).
   const allRepsHit = sets.every((s) => (s.reps as number) >= prescribed.repMin);
-  if (allRepsHit && sameLoad(sets, load)) {
+  if (allRepsHit) {
     return {
       strategy: "LINEAR_LOAD",
       progressionAvailable: true,
       suggestedLoadKg: round(load + increment),
       reasonKey: "linear-hit-prescription",
-    };
-  }
-  // Every set hit the reps but on different loads (a back-off set): that is an
-  // uneven session, not a rep miss — say so instead of "ficou abaixo de N reps" (A-055).
-  if (allRepsHit) {
-    return {
-      strategy: "LINEAR_LOAD",
-      progressionAvailable: false,
-      suggestedLoadKg: null,
-      reasonKey: "uneven-loads",
     };
   }
   return {
@@ -177,6 +174,9 @@ function suggestRirBased(
   }
   const targetRir = prescribed.rirTarget;
   const avgRir = sets.reduce((sum, s) => sum + (s.rir as number), 0) / sets.length;
+  if (!sameLoad(sets, load)) {
+    return { ...unevenLoads("RIR_BASED"), reasonData: { avgRir: round(avgRir), targetRir } };
+  }
   const delta = avgRir - targetRir;
 
   if (delta >= 1) {

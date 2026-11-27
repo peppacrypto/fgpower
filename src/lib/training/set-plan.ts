@@ -83,8 +83,15 @@ export interface SuggestContext {
    * The progression verdict for today (lib/training/next-load): the load to
    * lift and, when the advice is about reps, the reps to aim for; `hold`
    * keeps the load (each set then aims for at least what it did last time).
+   * After a session with different loads, `rowLoadsKg` is each prescribed
+   * row's own load, in order (rows past its end take its last one).
    */
-  target?: { kind: "increase" | "hold" | "decrease"; loadKg: number; targetReps: number | null } | null;
+  target?: {
+    kind: "increase" | "hold" | "decrease";
+    loadKg: number;
+    targetReps: number | null;
+    rowLoadsKg?: number[] | null;
+  } | null;
   /** Reps to aim for when nothing else says (no history): see firstTimeReps. */
   prescribedReps?: number | null;
   /**
@@ -105,12 +112,19 @@ export interface SuggestContext {
  * Holding a load, the target is a floor, not a cap: a set that did more reps
  * at that load last time aims for at least as many again (12,10,9 → 12,10,10),
  * never fewer than it managed.
+ * With a per-row plan (target.rowLoadsKg, after a session with different
+ * loads) each row shows its own planned load, and what the user just lifted
+ * carries down only across rows that share a planned load: ticking row 1 of a
+ * 60 | 65 | 70 pyramid at 60 leaves 65 and 70 below it. `above.ordinal` is
+ * the prescribed row the load came from; without it the load always carries.
+ * The reps floor then holds for every row the plan leaves at last time's load,
+ * whatever the verdict (a "Volte para" leaves the lighter rows untouched).
  * Warm-ups are suggested separately (warmupSuggestions).
  */
 export function suggestFor(
   kind: SetKind,
   ordinal: number,
-  above: SuggestedValues | null,
+  above: (SuggestedValues & { ordinal?: number }) | null,
   ctx: SuggestContext,
 ): SuggestedValues {
   if (kind === "WARMUP") return { weightKg: null, reps: null };
@@ -120,11 +134,19 @@ export function suggestFor(
   const pool = kind === "EXTRA" ? previous : prevPrescribed;
   const last = pool.length > 0 ? pool[pool.length - 1] : null;
   const match = kind === "PRESCRIBED" ? (prevPrescribed[ordinal - 1] ?? last) : last;
-  const weightKg = above?.weightKg ?? target?.loadKg ?? match?.weightKg ?? (ctx.bodyweight ? 0 : null);
+  const plan = target?.rowLoadsKg?.length ? target.rowLoadsKg : null;
+  const planned = (n: number) => (plan ? plan[Math.min(Math.max(1, n), plan.length) - 1] : target?.loadKg);
+  const carry =
+    above?.weightKg != null &&
+    (plan === null || above.ordinal == null || Math.abs((planned(above.ordinal) ?? 0) - (planned(ordinal) ?? 0)) < 0.001);
+  const weightKg =
+    (carry ? (above?.weightKg ?? null) : null) ?? planned(ordinal) ?? match?.weightKg ?? (ctx.bodyweight ? 0 : null);
   let reps = target?.targetReps ?? match?.reps ?? above?.reps ?? ctx.prescribedReps ?? null;
   const sameLoadAsLastTime =
     weightKg !== null && match?.weightKg != null && Math.abs(match.weightKg - weightKg) < 0.001;
-  if (target?.kind === "hold" && sameLoadAsLastTime && match?.reps != null) reps = Math.max(reps ?? 0, match.reps);
+  if ((target?.kind === "hold" || plan !== null) && sameLoadAsLastTime && match?.reps != null) {
+    reps = Math.max(reps ?? 0, match.reps);
+  }
   return { weightKg, reps };
 }
 
@@ -436,7 +458,8 @@ export interface LastTimeSets {
  * What to lift today, judged from last time's prescribed sets against today's
  * prescription (lib/training/next-load). A load increase needs the whole
  * prescription done: after 1 of 3 sets at the top of the range it holds the
- * load and asks for all the sets first.
+ * load and asks for all the sets first. After different loads the advice
+ * carries each row's load (rowLoadsKg), deload and ease-back included.
  */
 export function adviceFromLastTime(input: {
   strategy: ProgressionStrategy | null;
@@ -489,28 +512,52 @@ export function adviceFromLastTime(input: {
         };
   }
   if ((input.deload || input.easeBack) && topLoad > 0) {
+    // Different loads last time (a pyramid): each row keeps its own, never the
+    // heaviest in every row — least of all in the week that must not prescribe more.
+    // On loaded equipment a set logged at 0 kg (a blank load) is no row of its own: it takes the top load, as
+    // adviseUneven gives such rows the working load. On the body's own weight, 0 is a real load (no belt).
+    const loaded = input.grid.kind !== "BODYWEIGHT";
+    const lastLoads = sets.map((s) => (loaded && !((s.weightKg ?? 0) > 0) ? topLoad : (s.weightKg ?? 0)));
+    const uneven = lastLoads.some((kg) => Math.abs(kg - topLoad) > 1e-6);
     if (input.deload) {
-      const held: NextLoadAdvice = {
-        kind: "hold",
-        loadKg: topLoad,
-        targetReps: null,
-        headline: `Semana leve · mantenha ${formatKg(topLoad)}`,
-        reason: "Deload: mesma carga, pare com 3+ reps na reserva — nada de subir esta semana.",
-      };
+      const held: NextLoadAdvice = uneven
+        ? {
+            kind: "hold",
+            loadKg: topLoad,
+            targetReps: null,
+            headline: "Semana leve · mantenha as cargas",
+            reason: "Deload: mesmas cargas, pare com 3+ reps na reserva — nada de subir esta semana.",
+            rowLoadsKg: lastLoads,
+          }
+        : {
+            kind: "hold",
+            loadKg: topLoad,
+            targetReps: null,
+            headline: `Semana leve · mantenha ${formatKg(topLoad)}`,
+            reason: "Deload: mesma carga, pare com 3+ reps na reserva — nada de subir esta semana.",
+          };
       return input.timed ? adviceInSeconds(held) : held;
     }
     // ~90% on a load the equipment has (a 9 kg dumbbell after 10, 15 kg on a
     // 5 kg stack after 20): the nearest one, else one step down.
     const g = isLoadable(input.grid) ? input.grid : additiveGrid(2.5);
-    const near = snapLoadNearest(g, topLoad * 0.9);
-    const eased = near !== null && near > 0 && near < topLoad ? near : (nextLoadDown(g, topLoad) ?? topLoad);
-    const back: NextLoadAdvice = {
-      kind: "hold",
-      loadKg: eased,
-      targetReps: null,
-      headline: `Volta após pausa · ${formatKg(eased)}`,
-      reason: "Comece leve após a pausa: ~90% da carga e 1 rep a mais na reserva (RIR +1).",
+    const ease = (kg: number) => {
+      if (!(kg > 0)) return 0;
+      const near = snapLoadNearest(g, kg * 0.9);
+      return near !== null && near > 0 && near < kg ? near : (nextLoadDown(g, kg) ?? kg);
     };
+    const eased = ease(topLoad);
+    const reason = "Comece leve após a pausa: ~90% da carga e 1 rep a mais na reserva (RIR +1).";
+    const back: NextLoadAdvice = uneven
+      ? {
+          kind: "hold",
+          loadKg: eased,
+          targetReps: null,
+          headline: "Volta após pausa · ~90% de cada carga",
+          reason,
+          rowLoadsKg: lastLoads.map(ease),
+        }
+      : { kind: "hold", loadKg: eased, targetReps: null, headline: `Volta após pausa · ${formatKg(eased)}`, reason };
     return input.timed ? adviceInSeconds(back) : back;
   }
   const advice = adviseNextLoad({

@@ -102,6 +102,43 @@ describe("suggestProgression — RIR_BASED", () => {
   });
 });
 
+describe("suggestProgression — different loads in one session (P18)", () => {
+  it("DOUBLE with a set below the range on another load is uneven, not incomplete", () => {
+    const s = suggestProgression("DOUBLE", prescribed, sets([60, 10, 2], [70, 8, 2], [80, 5, 2]), 2.5);
+    expect(s.reasonKey).toBe("uneven-loads");
+    expect(s.progressionAvailable).toBe(false);
+  });
+
+  it("DOUBLE with every set inside the range on different loads is uneven, not 'add reps'", () => {
+    expect(suggestProgression("DOUBLE", prescribed, sets([60, 10, 2], [65, 9, 2], [70, 8, 2]), 2.5).reasonKey).toBe(
+      "uneven-loads",
+    );
+  });
+
+  it("LINEAR with different loads and a miss is uneven, not a rep miss", () => {
+    const p: PrescribedSet = { repMin: 5, repMax: 5, rirTarget: 2 };
+    expect(suggestProgression("LINEAR_LOAD", p, sets([90, 5, 2], [100, 5, 2], [105, 3, 0]), 2.5).reasonKey).toBe(
+      "uneven-loads",
+    );
+  });
+
+  it("RIR_BASED with different loads is uneven and still reports the RIR", () => {
+    const s = suggestProgression("RIR_BASED", prescribed, sets([60, 10, 4], [65, 9, 4], [70, 8, 3]), 2.5);
+    expect(s.reasonKey).toBe("uneven-loads");
+    expect(s.progressionAvailable).toBe(false);
+    expect(s.reasonData).toEqual({ avgRir: 3.65, targetRir: 2 });
+  });
+
+  it("RIR_BASED with different loads and a set without RIR has no history to judge", () => {
+    const last = [...sets([60, 10, 4], [65, 9, 4]), { weightKg: 70, reps: 8, rir: null }];
+    expect(suggestProgression("RIR_BASED", prescribed, last, 2.5).reasonKey).toBe("no-history");
+  });
+
+  it("REPETITION with different loads is uneven", () => {
+    expect(suggestProgression("REPETITION", prescribed, sets([60, 10, 2], [65, 10, 2]), 2.5).reasonKey).toBe("uneven-loads");
+  });
+});
+
 describe("suggestProgression — MANUAL", () => {
   it("never suggests a load", () => {
     const last = sets([50, 10, 2]);
