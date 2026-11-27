@@ -22,7 +22,9 @@ const mk=(slug,muscles,cam,props,frames,extra={})=>{out[slug]={slug,camera:cam,m
 const S=(L,R,b=STAND,legs=stand())=>fr(b,legs,L,R);
 
 mk('two-arm-kettlebell-military-press',['anterior-deltoid','lateral-deltoid','triceps'],{az:40,el:6},props2,{
-  start:S(press(1,0),press(-1,0)), mid:S(arm(1,M),arm(-1,M)), end:S(press(1,1),press(-1,1))});
+  start:S(press(1,0),press(-1,0)), mid:S(arm(1,M),arm(-1,M)), end:S(press(1,1),press(-1,1))},
+  // lift "there": one press from the rack to overhead; the guess from muscle lengths split it at the mid frame (fast, stop, slow).
+  {tempo:{lift:'there'}});
 mk('alternating-kettlebell-press',['anterior-deltoid','lateral-deltoid','triceps'],{az:35,el:6},props2,{
   start:S(press(1,0),press(-1,0)), mid:S(press(1,1),press(-1,0)), mid2:S(press(1,0),press(-1,0)), end:S(press(1,0),press(-1,1))});
 mk('kettlebell-seesaw-press',['anterior-deltoid','lateral-deltoid','triceps'],{az:35,el:6},props2,{

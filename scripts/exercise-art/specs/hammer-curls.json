@@ -65,7 +65,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
@@ -77,7 +77,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 90
+    "pron": 0
    }
   },
   "mid": {
@@ -125,7 +125,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
@@ -137,7 +137,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 90
+    "pron": 0
    }
   },
   "end": {
@@ -185,7 +185,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
@@ -197,7 +197,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 90
+    "pron": 0
    }
   }
  }

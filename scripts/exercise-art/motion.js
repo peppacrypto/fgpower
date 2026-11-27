@@ -213,7 +213,11 @@ export function timelineOf(segs, tempo, fps, timing = null) {
     if (holdEnd) steps.push({ kind: 'hold', t: 1, sec: holdEnd })
     steps.push({ kind: 'move', part: { dir: 'even', from: 1, to: 0, segs: back.flatMap((p) => p.segs) }, sec: b })
   } else {
-    const firstPause = back.length ? pauseAfter(back[back.length - 1]) : tempo.hold
+    // tempo.onePass: a rep that comes back by another path (a Zottman curl turns the wrists over at the top and lowers palms
+    // down) cannot be played there and back. Its key frames go once around the rep and end where they start, and the loop is
+    // that single pass: the parts keep their tempo (lift, squeeze, the turn, lowering), the return pass is dropped.
+    const onePass = tempo.onePass === true
+    const firstPause = onePass ? 0 : back.length ? pauseAfter(back[back.length - 1]) : tempo.hold
     steps.push({ kind: 'hold', t: 0, sec: firstPause })
     fwd.forEach((p, i) => {
       steps.push({ kind: 'move', part: p, sec: dur(p, fwd) })
@@ -221,10 +225,11 @@ export function timelineOf(segs, tempo, fps, timing = null) {
       const endHold = tempo.holdEnd !== undefined && p.dir === 'even' ? tempo.holdEnd : pauseAfter(p)
       steps.push({ kind: 'hold', t: p.to, sec: i + 1 < fwd.length ? 0.5 * pauseAfter(p) : endHold })
     })
-    back.forEach((p, i) => {
-      steps.push({ kind: 'move', part: p, sec: dur(p, back) })
-      if (i + 1 < back.length) steps.push({ kind: 'hold', t: p.to, sec: 0.5 * pauseAfter(p) })
-    })
+    if (!onePass)
+      back.forEach((p, i) => {
+        steps.push({ kind: 'move', part: p, sec: dur(p, back) })
+        if (i + 1 < back.length) steps.push({ kind: 'hold', t: p.to, sec: 0.5 * pauseAfter(p) })
+      })
   }
   // A loop with several parts per pass (alternating sides, a step up and down) keeps the tempo's proportions but fits in
   // tempo.maxLoop seconds: the app plays it on repeat, and a long loop is a big file.

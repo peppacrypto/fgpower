@@ -35,8 +35,11 @@ const RENDER_ONLY = argv.includes('--render-only')
  * f8: the seated cable row with a still trunk, the V-bar to the abdomen and the elbows back (2026-11-19), and, deployed after
  *   it, the incline dumbbell curl with the upper arm hanging still (a slug that never had f8, so the prefix could stay).
  * f9: their siblings (the one-arm seated row, the rope rear-delt row, the incline hammer and alternate curls) and the incline
- *   dumbbell curl again, now with its palms forward: f8 shipped it with a neutral grip (same day). */
-const PREFIX = 'f9'
+ *   dumbbell curl again, now with its palms forward: f8 shipped it with a neutral grip (same day).
+ * f10: the standing and seated dumbbell curls with the grips the right way round (a hammer curl's dumbbells stood flat, the plain
+ *   curl had a hammer grip), the alternates alternating, the Zottman turning at the top, the cross-body curl with both arms, the
+ *   seated overhead triceps extension on a flat bench to full depth, and three presses whose loop stalled half-way (2026-11-26). */
+const PREFIX = 'f10'
 
 let slugs = []
 if (opt('--slugs')) slugs = opt('--slugs').split(',')

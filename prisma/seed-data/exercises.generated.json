@@ -508,21 +508,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/alternate-hammer-curl/f3-start.webp",
+    "url": "/exercises/alternate-hammer-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/alternate-hammer-curl/f3-end.webp",
+    "url": "/exercises/alternate-hammer-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/alternate-hammer-curl/f3-loop.mp4",
+    "url": "/exercises/alternate-hammer-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -9975,21 +9975,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/cross-body-hammer-curl/f3-start.webp",
+    "url": "/exercises/cross-body-hammer-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/cross-body-hammer-curl/f3-end.webp",
+    "url": "/exercises/cross-body-hammer-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/cross-body-hammer-curl/f3-loop.mp4",
+    "url": "/exercises/cross-body-hammer-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -12060,21 +12060,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/dumbbell-alternate-bicep-curl/f3-start.webp",
+    "url": "/exercises/dumbbell-alternate-bicep-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/dumbbell-alternate-bicep-curl/f3-end.webp",
+    "url": "/exercises/dumbbell-alternate-bicep-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/dumbbell-alternate-bicep-curl/f3-loop.mp4",
+    "url": "/exercises/dumbbell-alternate-bicep-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -12226,21 +12226,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/dumbbell-bicep-curl/f3-start.webp",
+    "url": "/exercises/dumbbell-bicep-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/dumbbell-bicep-curl/f3-end.webp",
+    "url": "/exercises/dumbbell-bicep-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/dumbbell-bicep-curl/f3-loop.mp4",
+    "url": "/exercises/dumbbell-bicep-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -16800,21 +16800,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/hammer-curls/f2-start.webp",
+    "url": "/exercises/hammer-curls/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/hammer-curls/f2-end.webp",
+    "url": "/exercises/hammer-curls/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/hammer-curls/f2-loop.mp4",
+    "url": "/exercises/hammer-curls/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -34359,21 +34359,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/seated-dumbbell-curl/f3-start.webp",
+    "url": "/exercises/seated-dumbbell-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/seated-dumbbell-curl/f3-end.webp",
+    "url": "/exercises/seated-dumbbell-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/seated-dumbbell-curl/f3-loop.mp4",
+    "url": "/exercises/seated-dumbbell-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -34415,21 +34415,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f3-start.webp",
+    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f3-end.webp",
+    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f3-loop.mp4",
+    "url": "/exercises/seated-dumbbell-inner-biceps-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -35530,17 +35530,24 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/seated-triceps-press/0.webp",
-    "width": 640,
-    "height": 427,
+    "url": "/exercises/seated-triceps-press/f10-start.webp",
+    "width": 800,
+    "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/seated-triceps-press/1.webp",
-    "width": 640,
-    "height": 427,
+    "url": "/exercises/seated-triceps-press/f10-end.webp",
+    "width": 800,
+    "height": 600,
     "sortOrder": 1
+   },
+   {
+    "kind": "ILLUSTRATION",
+    "url": "/exercises/seated-triceps-press/f10-loop.mp4",
+    "width": 800,
+    "height": 600,
+    "sortOrder": 2
    }
   ]
  },
@@ -41044,21 +41051,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/standing-dumbbell-reverse-curl/f2-start.webp",
+    "url": "/exercises/standing-dumbbell-reverse-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/standing-dumbbell-reverse-curl/f2-end.webp",
+    "url": "/exercises/standing-dumbbell-reverse-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/standing-dumbbell-reverse-curl/f2-loop.mp4",
+    "url": "/exercises/standing-dumbbell-reverse-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -41152,21 +41159,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/standing-dumbbell-triceps-extension/f3-start.webp",
+    "url": "/exercises/standing-dumbbell-triceps-extension/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/standing-dumbbell-triceps-extension/f3-end.webp",
+    "url": "/exercises/standing-dumbbell-triceps-extension/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/standing-dumbbell-triceps-extension/f3-loop.mp4",
+    "url": "/exercises/standing-dumbbell-triceps-extension/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -41551,21 +41558,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/standing-inner-biceps-curl/f3-start.webp",
+    "url": "/exercises/standing-inner-biceps-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/standing-inner-biceps-curl/f3-end.webp",
+    "url": "/exercises/standing-inner-biceps-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/standing-inner-biceps-curl/f3-loop.mp4",
+    "url": "/exercises/standing-inner-biceps-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -41888,21 +41895,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/standing-military-press/f3-start.webp",
+    "url": "/exercises/standing-military-press/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/standing-military-press/f3-end.webp",
+    "url": "/exercises/standing-military-press/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/standing-military-press/f3-loop.mp4",
+    "url": "/exercises/standing-military-press/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -45175,21 +45182,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/two-arm-kettlebell-military-press/f3-start.webp",
+    "url": "/exercises/two-arm-kettlebell-military-press/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/two-arm-kettlebell-military-press/f3-end.webp",
+    "url": "/exercises/two-arm-kettlebell-military-press/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/two-arm-kettlebell-military-press/f3-loop.mp4",
+    "url": "/exercises/two-arm-kettlebell-military-press/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2
@@ -47300,21 +47307,21 @@
   "media": [
    {
     "kind": "IMAGE_START",
-    "url": "/exercises/zottman-curl/f3-start.webp",
+    "url": "/exercises/zottman-curl/f10-start.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 0
    },
    {
     "kind": "IMAGE_END",
-    "url": "/exercises/zottman-curl/f3-end.webp",
+    "url": "/exercises/zottman-curl/f10-end.webp",
     "width": 800,
     "height": 600,
     "sortOrder": 1
    },
    {
     "kind": "ILLUSTRATION",
-    "url": "/exercises/zottman-curl/f3-loop.mp4",
+    "url": "/exercises/zottman-curl/f10-loop.mp4",
     "width": 800,
     "height": 600,
     "sortOrder": 2

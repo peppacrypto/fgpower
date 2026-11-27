@@ -28,7 +28,10 @@ const D = ['anterior-deltoid','lateral-deltoid','triceps'];
 mk('standing-military-press', false, D, {
   start:{x:0.36,y:1.46,z:0.11,px:0.9,py:-0.35,pz:-0.3},
   mid:{x:0.36,y:1.66,z:0.2,px:0.7,py:-0.3,pz:-0.5},
-  end:{x:0.30,y:2.04,z:0.0,px:0.3,py:0.3,pz:0.3} });
+  end:{x:0.30,y:2.04,z:0.0,px:0.3,py:0.3,pz:0.3} },
+  // lift "there": the mid frame only takes the bar around the face. Left to the muscle-length guess, the first half read as a
+  // lowering and the press went up in two stages, slow then fast, with a stop at the forehead (review 2026-11-26).
+  undefined, { tempo:{lift:'there'} });
 mk('seated-barbell-military-press', true, D, {
   start:{x:0.36,y:1.63,z:0.1505,pz:-0.15},
   end:{x:0.36,y:1.0875,z:0.2905,pz:-0.35} });

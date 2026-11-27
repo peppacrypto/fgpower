@@ -65,7 +65,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
@@ -77,7 +77,7 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 90
+    "pron": 0
    }
   },
   "mid": {
@@ -117,27 +117,27 @@
    },
    "armL": {
     "fk": {
-     "flex": 6,
-     "abd": 10,
+     "flex": 3,
+     "abd": 12,
      "rot": 0,
-     "elbow": 80
+     "elbow": 50
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 0
+    "pron": -90
    },
    "armR": {
     "fk": {
-     "flex": 6,
-     "abd": 10,
+     "flex": 3,
+     "abd": 12,
      "rot": 0,
-     "elbow": 80
+     "elbow": 50
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 0
+    "pron": -90
    }
   },
   "mid2": {
@@ -180,79 +180,19 @@
      "flex": 8,
      "abd": 10,
      "rot": 0,
-     "elbow": 140
+     "elbow": 135
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": 0
+    "pron": -90
    },
    "armR": {
     "fk": {
      "flex": 8,
      "abd": 10,
      "rot": 0,
-     "elbow": 140
-    },
-    "rel": "chest",
-    "hand": "grip",
-    "grip": 0.016,
-    "pron": 0
-   }
-  },
-  "end": {
-   "root": {
-    "pos": [
-     0,
-     0.92,
-     0
-    ],
-    "pitch": 2
-   },
-   "spine": {
-    "flex": 0
-   },
-   "neck": {
-    "flex": -4
-   },
-   "legL": {
-    "pos": [
-     0.17,
-     0,
-     0.02
-    ],
-    "anchor": "sole",
-    "pitch": 0,
-    "yaw": 6
-   },
-   "legR": {
-    "pos": [
-     -0.17,
-     0,
-     0.02
-    ],
-    "anchor": "sole",
-    "pitch": 0,
-    "yaw": -6
-   },
-   "armL": {
-    "fk": {
-     "flex": 8,
-     "abd": 10,
-     "rot": 0,
-     "elbow": 140
-    },
-    "rel": "chest",
-    "hand": "grip",
-    "grip": 0.016,
-    "pron": 90
-   },
-   "armR": {
-    "fk": {
-     "flex": 8,
-     "abd": 10,
-     "rot": 0,
-     "elbow": 140
+     "elbow": 135
     },
     "rel": "chest",
     "hand": "grip",
@@ -297,10 +237,10 @@
    },
    "armL": {
     "fk": {
-     "flex": 4,
+     "flex": 8,
      "abd": 10,
      "rot": 0,
-     "elbow": 75
+     "elbow": 135
     },
     "rel": "chest",
     "hand": "grip",
@@ -309,21 +249,148 @@
    },
    "armR": {
     "fk": {
-     "flex": 4,
+     "flex": 8,
      "abd": 10,
      "rot": 0,
-     "elbow": 75
+     "elbow": 135
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 90
+   }
+  },
+  "mid4": {
+   "root": {
+    "pos": [
+     0,
+     0.92,
+     0
+    ],
+    "pitch": 2
+   },
+   "spine": {
+    "flex": 0
+   },
+   "neck": {
+    "flex": -4
+   },
+   "legL": {
+    "pos": [
+     0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": 6
+   },
+   "legR": {
+    "pos": [
+     -0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": -6
+   },
+   "armL": {
+    "fk": {
+     "flex": 3,
+     "abd": 12,
+     "rot": 0,
+     "elbow": 50
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 90
+   },
+   "armR": {
+    "fk": {
+     "flex": 3,
+     "abd": 12,
+     "rot": 0,
+     "elbow": 50
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 90
+   }
+  },
+  "end": {
+   "root": {
+    "pos": [
+     0,
+     0.92,
+     0
+    ],
+    "pitch": 2
+   },
+   "spine": {
+    "flex": 0
+   },
+   "neck": {
+    "flex": -4
+   },
+   "legL": {
+    "pos": [
+     0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": 6
+   },
+   "legR": {
+    "pos": [
+     -0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": -6
+   },
+   "armL": {
+    "fk": {
+     "flex": 0,
+     "abd": 15,
+     "rot": 0,
+     "elbow": 8
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
+   },
+   "armR": {
+    "fk": {
+     "flex": 0,
+     "abd": 15,
+     "rot": 0,
+     "elbow": 8
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
    }
   }
  },
  "tempo": {
-  "up": 1,
-  "down": 1.8,
-  "maxLoop": 8
+  "onePass": true,
+  "up": 1.1,
+  "down": 1.9,
+  "even": 1.6,
+  "maxLoop": 6.5
+ },
+ "stillEnd": "mid2",
+ "qaAllow": {
+  "twitch:forearm": "a Zottman curl turns the forearm over at the top (palms up to palms down) and back at the bottom: that turn is the exercise",
+  "twitch:hand": "the hand follows that same turn of the forearm at the top"
  }
 }

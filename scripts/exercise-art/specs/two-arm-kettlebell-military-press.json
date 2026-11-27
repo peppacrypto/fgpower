@@ -9,6 +9,9 @@
   "lateral-deltoid",
   "triceps"
  ],
+ "tempo": {
+  "lift": "there"
+ },
  "props": [
   {
    "type": "kettlebell",

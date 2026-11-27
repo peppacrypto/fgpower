@@ -123,8 +123,10 @@ for (const file of specs) {
   }
   if (finalMode) {
     // What the app ships: a still per end of the movement and a muted looping video. A hold has one still and no video.
+    // spec.stillEnd names the key frame the end still is taken from, for a loop whose end frame is its start (tempo.onePass).
     for (const name of ['start', 'end']) {
-      if (res.images[name]) await sharp(buf(res.images[name])).resize(OUT_W, OUT_H, { kernel: 'lanczos3' }).webp({ quality: 78, effort: 6 }).toFile(path.join(dir, `${name}.webp`))
+      const from = name === 'end' && spec.stillEnd && res.images[spec.stillEnd] ? spec.stillEnd : name
+      if (res.images[from]) await sharp(buf(res.images[from])).resize(OUT_W, OUT_H, { kernel: 'lanczos3' }).webp({ quality: 78, effort: 6 }).toFile(path.join(dir, `${name}.webp`))
     }
     if (spec.frames.end && res.loop.length) {
       const framesDir = path.join(dir, '.frames')

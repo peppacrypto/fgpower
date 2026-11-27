@@ -13,10 +13,16 @@ const ov = (rootF, flex, el, abd, rot, hd, tilt) => ({ ...rootF, armL:fkA(flex,e
 const TM=Number(process.env.TM??-0.3), TE=Number(process.env.TE??-0.5), TS=Number(process.env.TS??0);
 const seatRoot = { root:{pos:[0,0.585,0.154],pitch:-8}, neck:{flex:-2} };
 const standRoot = { root:{pos:[0,0.925,0]}, neck:{flex:0}, ...stdLegs };
-W('seated-triceps-press', { camera:{az:62,el:8}, muscles:M, floats:true,
+// Seated on the END of a flat bench, upright (root y = pad 0.44 + 0.10, the feet past the pad's end on the floor), as the
+// standing and seated curls sit. The old body floated 4,5 cm over the pad and leaned 8 degrees back (it was posed for the
+// shoulder-press bench, whose back pad the dumbbell would enter at the bottom). tempo.lift "back": start -> end is the
+// lowering, so the loop lowers in one move and presses up without a stop at the mid frame.
+const flatSeat = { root:{pos:[0,0.54,0.4],pitch:-3}, neck:{flex:-2}, legL:{pos:[0.17,0,0.86],anchor:'sole',pitch:0,yaw:6}, legR:{pos:[-0.17,0,0.86],anchor:'sole',pitch:0,yaw:-6} };
+W('seated-triceps-press', { camera:{az:62,el:8}, muscles:M, tempo:{lift:'back'},
   props:[{type:'flat-bench'}, dbGoblet],
-  frames:{ start:ov({...seatRoot,...seatLegs},168,8,-11,0,'grip',TS), mid:ov({...seatRoot,...seatLegs},MF,MA,-11,ROT,MH,TM), end:ov({...seatRoot,...seatLegs},168,125,-9,0,'grip',TE) } });
-W('standing-dumbbell-triceps-extension', { camera:{az:62,el:8}, muscles:M, props:[dbGoblet],
+  frames:{ start:ov(flatSeat,168,8,-11,0,'grip',TS), mid:ov(flatSeat,MF,MA,-11,ROT,MH,TM), end:ov(flatSeat,168,125,-9,0,'grip',TE) } });
+// tempo.lift "back" (start -> end is the lowering): without it the loop stopped at the mid frame both ways (review 2026-11-26).
+W('standing-dumbbell-triceps-extension', { camera:{az:62,el:8}, muscles:M, tempo:{lift:'back'}, props:[dbGoblet],
   frames:{ start:ov(standRoot,168,8,-11,0,'grip',TS), mid:ov(standRoot,MF,MA,-11,ROT,MH,TM), end:ov(standRoot,168,125,-9,0,'grip',TE) } });
 // ---------- kettlebell overhead ----------
 const kpr = f => ({ ...f, armL:{...f.armL,pron:70}, armR:{...f.armR,pron:70} });
@@ -65,16 +71,17 @@ const byPosition = (slug, at, staticProps) => {
   if (staticProps.length) s.props = staticProps
   else delete s.props
   for (const [k, f] of Object.entries(s.frames)) {
-    const [y, z, t] = at[k]
+    const [y, z, t, x = 0.06] = at[k]
     for (const [arm, sx] of [['armL', 1], ['armR', -1]]) {
-      f[arm] = { pos: [0.06 * sx, y, z], rel: 'world', pole: [0.3 * sx, 0.6, 1], hand: 'flat', contact: true, fingers: [-0.25 * sx, t, -1], palm: [0, 1, t] }
+      f[arm] = { pos: [x * sx, y, z], rel: 'world', pole: [0.3 * sx, 0.6, 1], hand: 'flat', contact: true, fingers: [-0.25 * sx, t, -1], palm: [0, 1, t] }
     }
     f.props = [{ ...dbGoblet, dir: [0, 1, t] }]
   }
   fs.writeFileSync(file, JSON.stringify(s, null, 1))
 }
 byPosition('standing-dumbbell-triceps-extension', { start: [1.975, 0.062, 0.2], mid: [1.89, -0.199, -0.3], end: [1.667, -0.176, -0.5] }, [])
-// TODO seated-triceps-press (held back): same fix, but on the shoulder-press-bench the pad top is at y 1.29, so the hands and the
-// dumbbell end up inside it at the bottom. Seat it on the end of a flat-bench first, then byPosition with that bench.
-
-byPosition('seated-triceps-press', { start: [1.63, 0.1, 0.0], mid: [1.54, -0.17, -0.3], end: [1.32, -0.15, -0.5] }, [{type:'flat-bench'}])
+// seated-triceps-press: the same two-hand hold on the flat-bench seat above. The palms go from over the head (elbows 19) to
+// behind the neck with the forearms folded on the upper arms (elbows 126): the first version stopped at 107, the forearms
+// only horizontal (review 2026-11-26). The mid frame keeps the dumbbell above the head on the way back; the hands sit a
+// little wider (x 0.075 to 0.08) so the fingers do not cross. Lower or further back the upper arm leaves the shoulder's range.
+byPosition('seated-triceps-press', { start: [1.59, 0.40, 0.0, 0.075], mid: [1.50, 0.13, -0.3, 0.075], end: [1.12, 0.12, -0.9, 0.08] }, [{type:'flat-bench'}])

@@ -35,6 +35,9 @@ Optional: "muscleSide":"L"|"R" (one-sided moves; the working limb is the figure'
 than it lifts and pauses at the ends; lift is read from the lit muscles, write it only when lifts.mjs gets it wrong),
 "timing":{"there":3,"holdEnd":1,"back":1,"holdStart":0} only where tempo is the point of the exercise (wins over tempo).
 "magnet":false turns the grip magnet off for the whole spec (see below).
+"tempo":{"onePass":true} plays the key frames once, start to end, with no return pass: for a rep that comes back by another path
+(a Zottman curl lowers palms down). Its end frame equals its start, so "stillEnd":"mid2" names the key frame the app's end still
+is taken from.
 muscles: taxonomy ids of the primary muscles, at most 3 or 4: chest abdominals obliques lats traps rhomboids middle-back
 spinal-erectors glutes abductors adductors quadriceps hamstrings calves biceps triceps forearms shoulders anterior-deltoid
 lateral-deltoid posterior-deltoid. neck and full-body draw nothing.

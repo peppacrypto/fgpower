@@ -1,7 +1,7 @@
 {
  "slug": "cross-body-hammer-curl",
  "camera": {
-  "az": 20,
+  "az": 8,
   "el": 8
  },
  "muscles": [
@@ -57,15 +57,15 @@
    },
    "armL": {
     "fk": {
-     "flex": 0,
-     "abd": 15,
-     "rot": 0,
-     "elbow": 8
+     "flex": 45,
+     "abd": -5,
+     "rot": 70,
+     "elbow": 105
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
@@ -77,10 +77,70 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    }
   },
   "mid": {
+   "root": {
+    "pos": [
+     0,
+     0.92,
+     0
+    ],
+    "pitch": 2
+   },
+   "spine": {
+    "flex": 0
+   },
+   "neck": {
+    "flex": -4
+   },
+   "legL": {
+    "pos": [
+     0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": 6
+   },
+   "legR": {
+    "pos": [
+     -0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": -6
+   },
+   "armL": {
+    "fk": {
+     "flex": 20,
+     "abd": -3,
+     "rot": 38,
+     "elbow": 70
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
+   },
+   "armR": {
+    "fk": {
+     "flex": 0,
+     "abd": 15,
+     "rot": 0,
+     "elbow": 8
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
+   }
+  },
+  "mid2": {
    "root": {
     "pos": [
      0,
@@ -125,19 +185,79 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
-     "flex": 18,
-     "abd": -12,
+     "flex": 0,
+     "abd": 15,
      "rot": 0,
-     "elbow": 80
+     "elbow": 8
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
+   }
+  },
+  "mid3": {
+   "root": {
+    "pos": [
+     0,
+     0.92,
+     0
+    ],
+    "pitch": 2
+   },
+   "spine": {
+    "flex": 0
+   },
+   "neck": {
+    "flex": -4
+   },
+   "legL": {
+    "pos": [
+     0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": 6
+   },
+   "legR": {
+    "pos": [
+     -0.17,
+     0,
+     0.02
+    ],
+    "anchor": "sole",
+    "pitch": 0,
+    "yaw": -6
+   },
+   "armL": {
+    "fk": {
+     "flex": 0,
+     "abd": 15,
+     "rot": 0,
+     "elbow": 8
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
+   },
+   "armR": {
+    "fk": {
+     "flex": 20,
+     "abd": -3,
+     "rot": 38,
+     "elbow": 70
+    },
+    "rel": "chest",
+    "hand": "grip",
+    "grip": 0.016,
+    "pron": 0
    }
   },
   "end": {
@@ -185,20 +305,25 @@
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    },
    "armR": {
     "fk": {
-     "flex": 30,
-     "abd": -22,
-     "rot": 0,
-     "elbow": 135
+     "flex": 45,
+     "abd": -5,
+     "rot": 70,
+     "elbow": 105
     },
     "rel": "chest",
     "hand": "grip",
     "grip": 0.016,
-    "pron": -90
+    "pron": 0
    }
   }
+ },
+ "tempo": {
+  "up": 1,
+  "down": 1.8,
+  "maxLoop": 6.5
  }
 }
