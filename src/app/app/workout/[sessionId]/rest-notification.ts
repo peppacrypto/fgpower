@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { currentSubscription, type PushSupport } from "@/components/reminders/push-client";
+import {
+  PUSH_CHANGED_EVENT,
+  currentSubscription,
+  pushNeedsRenewal,
+  renewPushSubscription,
+  type PushSupport,
+} from "@/components/reminders/push-client";
 import type { RestTimer } from "./rest-timer";
 
 /**
@@ -129,6 +135,8 @@ export function useRestAlert({
   const deviceRef = useRef<AlertDevice>("unknown");
   const endpointRef = useRef<Promise<string | null> | null>(null);
   const sentRef = useRef<PlannedAlert | null>(null);
+  // Bumped when this browser's subscription is renewed under the page: the endpoint is looked up again.
+  const [epoch, setEpoch] = useState(0);
 
   const mark = useCallback((d: AlertDevice) => {
     deviceRef.current = d;
@@ -138,6 +146,19 @@ export function useRestAlert({
     () => (endpointRef.current ??= currentSubscription().then((s) => s?.endpoint ?? null)),
     [],
   );
+
+  // The subscription changed (renewed for a new server key): forget the old endpoint, and the
+  // alert sent to it, so the rest on screen is scheduled again to the new one.
+  useEffect(() => {
+    const onChanged = () => {
+      endpointRef.current = null;
+      sentRef.current = null;
+      mark("unknown");
+      setEpoch((n) => n + 1);
+    };
+    window.addEventListener(PUSH_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(PUSH_CHANGED_EVENT, onChanged);
+  }, [mark]);
 
   // Looked up before the first rest, so the ✓ that starts one doesn't wait on it.
   useEffect(() => {
@@ -149,7 +170,7 @@ export function useRestAlert({
     return () => {
       live = false;
     };
-  }, [on, endpoint, mark]);
+  }, [on, endpoint, mark, epoch]);
 
   const id = timer?.id;
   const endsAt = timer?.endsAt;
@@ -186,9 +207,13 @@ export function useRestAlert({
         mark("none");
       } else if (res?.ok) {
         mark("subscribed");
+        // This screen is never refreshed on resume, so the answer carries the server's push key: a
+        // page left open across a key change renews the device on its first rest.
+        const { key } = (await res.json().catch(() => ({}))) as { key?: unknown };
+        if (typeof key === "string" && (await pushNeedsRenewal(key))) void renewPushSubscription(key);
       }
     });
-  }, [on, id, endsAt, pausedLeftMs, kind, next, sessionId, endpoint, mark]);
+  }, [on, id, endsAt, pausedLeftMs, kind, next, sessionId, endpoint, mark, epoch]);
 
   return device;
 }

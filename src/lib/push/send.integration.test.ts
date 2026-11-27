@@ -60,6 +60,42 @@ describe("sendPushToUser", () => {
     ]);
   });
 
+  it("refused for its credentials (400/401/403): kept, counted, and logged apart from any other failure", async () => {
+    vi.stubEnv("PUSH_TRANSPORT", "");
+    vi.stubEnv("VAPID_PUBLIC_KEY", "BExamplePublicKey");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "examplePrivateKey");
+    vi.stubEnv("VAPID_SUBJECT", "mailto:admin@fgpower.monster");
+    await prisma.pushSubscription.deleteMany({ where: { userId: USER } });
+    // 400, 401 and 403: a subscription made with another VAPID key, or this server's pair being wrong.
+    const answers: Record<string, number> = { [device(400)]: 400, [device(401)]: 401, [device(403)]: 403, [device(410)]: 410, [device(503)]: 503 };
+    for (const endpoint of Object.keys(answers)) {
+      await prisma.pushSubscription.create({ data: { userId: USER, endpoint, p256dh: "B".repeat(87), auth: "a".repeat(22), failureCount: 1 } });
+    }
+    sendNotification.mockImplementation(async (sub: { endpoint: string }) => {
+      throw new WebPushError("refused", answers[sub.endpoint], {}, "", sub.endpoint);
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const result = await sendPushToUser(USER, payload, { ttlSeconds: 60 });
+    const logged = warn.mock.calls.map(([text, status]) => [String(text), status]);
+    warn.mockRestore();
+
+    expect(result).toEqual({ delivered: 0, failed: 4, removed: 1 });
+    // Never deleted: the row is the opt-in the device's renewal replaces, and a wrong key on our side would wipe them all.
+    const left = await prisma.pushSubscription.findMany({ where: { userId: USER }, orderBy: { endpoint: "asc" } });
+    expect(left.map((d) => [d.endpoint, d.failureCount])).toEqual([
+      [device(400), 2],
+      [device(401), 2],
+      [device(403), 2],
+      [device(503), 2],
+    ]);
+    const rejected = logged.filter(([text]) => text.startsWith("[push] rejected by the push service"));
+    expect(rejected.map(([, status]) => status).sort()).toEqual([400, 401, 403]);
+    expect(rejected[0][0]).toContain("another VAPID key");
+    expect(logged.filter(([text]) => text === "[push] send failed")).toEqual([["[push] send failed", 503]]);
+    await prisma.pushSubscription.deleteMany({ where: { userId: USER } });
+  });
+
   it("off, or no devices: sends nothing", async () => {
     vi.stubEnv("PUSH_TRANSPORT", "off");
     expect(await sendPushToUser(USER, payload, { ttlSeconds: 60 })).toEqual({ delivered: 0, failed: 0, removed: 0 });

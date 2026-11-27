@@ -28,19 +28,37 @@ test.beforeEach(() => {
   test.skip(!hasDb, "needs the local dev database");
 });
 
-/** This browser's push stack: a worker registration whose subscription is `endpoint` (null: none), and the permission. */
-async function stubPush(context: BrowserContext, o: { endpoint: string | null; permission: string; standalone?: boolean }) {
+/**
+ * This browser's push stack: a worker registration whose subscription is `endpoint` (null: none), and the
+ * permission. With `renewTo`, that subscription was made with another server key (the pair was rotated), and
+ * subscribing again gives one at `renewTo`.
+ */
+async function stubPush(
+  context: BrowserContext,
+  o: { endpoint: string | null; permission: string; standalone?: boolean; renewTo?: string },
+) {
   await context.addInitScript((opts) => {
-    const subscription = opts.endpoint
-      ? {
-          endpoint: opts.endpoint,
-          options: { userVisibleOnly: true, applicationServerKey: null },
-          toJSON: () => ({ endpoint: opts.endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } }),
-          unsubscribe: async () => true,
-        }
+    const make = (endpoint: string, key: ArrayBuffer | null) => ({
+      endpoint,
+      options: { userVisibleOnly: true, applicationServerKey: key },
+      toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } }),
+      unsubscribe: async () => {
+        subscription = null;
+        return true;
+      },
+    });
+    // A 65-byte key no server has: what a subscription made before a key rotation reports.
+    let subscription: ReturnType<typeof make> | null = opts.endpoint
+      ? make(opts.endpoint, opts.renewTo ? new Uint8Array(65).fill(4).buffer : null)
       : null;
     const registration = {
-      pushManager: { getSubscription: async () => subscription, subscribe: async () => subscription },
+      pushManager: {
+        getSubscription: async () => subscription,
+        subscribe: async () => {
+          if (opts.renewTo) subscription = make(opts.renewTo, null);
+          return subscription;
+        },
+      },
       getNotifications: async () => [],
       showNotification: async () => undefined,
     };
@@ -113,6 +131,32 @@ test.describe("the figure", () => {
 test.describe("on a phone with notifications on", () => {
   test.use({ ...pixel, ...LOCALE });
 
+  test("a device subscribed with an older server key renews itself when the app opens, asking nothing", async ({ page, context }) => {
+    await newUserOnGd1(page, "push-renew");
+    const sessionId = await startDayFromToday(page, SEGUNDA);
+    const userId = await userOfSession(sessionId);
+    const old = `https://fcm.googleapis.com/fcm/send/e2e-old-${Date.now()}`;
+    const fresh = `https://fcm.googleapis.com/fcm/send/e2e-new-${Date.now()}`;
+    await db.query(`insert into "PushSubscription" (id, "userId", endpoint, p256dh, auth) values ($1, $2, $3, $4, $5)`, [
+      `renew-${Date.now()}`,
+      userId,
+      old,
+      "B".repeat(87),
+      "a".repeat(22),
+    ]);
+    await stubPush(context, { endpoint: old, permission: "granted", renewTo: fresh });
+
+    const renewed = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/push/subscriptions" && r.request().method() === "POST",
+    );
+    await page.goto("/app/today");
+    const res = await renewed;
+    expect(res.request().postDataJSON()).toMatchObject({ replaces: old, renew: true, subscription: { endpoint: fresh } });
+    expect(res.status()).toBe(200);
+    const { rows } = await db.query<{ endpoint: string }>(`select endpoint from "PushSubscription" where "userId" = $1`, [userId]);
+    expect(rows.map((r) => r.endpoint)).toEqual([fresh]);
+  });
+
   test("a rest asks for its notification at the end, ±15 s replaces it, skipping takes it back", async ({ page, context }) => {
     const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-rest-${Date.now()}`;
     await stubPush(context, { endpoint, permission: "granted" });
@@ -133,7 +177,8 @@ test.describe("on a phone with notifications on", () => {
     const body = (await posted).postDataJSON();
     expect(body).toMatchObject({ sessionId, endpoint, kind: "rest", next: `Série 2 · ${exercise}` });
     expect(body.inMs).toBeGreaterThan(20_000);
-    expect(await (await answered).json()).toEqual({ scheduled: true });
+    // The answer carries the server's push key: a workout page left open across a key change renews from it.
+    expect(await (await answered).json()).toEqual({ scheduled: true, key: expect.any(String) });
     // No hint on a phone that beeps.
     await expect(page.locator("[data-rest-alert-hint]")).toHaveCount(0);
 

@@ -72,3 +72,47 @@ one, prefer a rollback-safe shape:
   `src/lib/release-safety.test.ts` and listed in the table above. The test fails
   until both are done — that is the reminder to re-read this runbook and accept
   that the release becomes a new roll-forward-only floor.
+
+## Rotating secrets
+
+Every value in the production environment may have to be rotated at once (the
+hosting provider's disclosure of 2026-10-21 is the reason this section exists).
+Values are never echoed: generate them into shell variables and set them with
+`railway variable set "K=$VAR" -p <project> -s <service> -e <env> --skip-deploys`,
+then deploy with `scripts/deploy-prod.sh` (it takes the pre-deploy backup).
+Do it at a moment when nobody is mid-workout (a deploy drops pending rest
+alerts) and outside 07:00–11:00 São Paulo (the weekly digest window).
+
+What each value does when it changes:
+
+| Variable | Effect of a new value |
+| --- | --- |
+| `CRON_SECRET` | Nothing visible: the in-process scheduler and the cron route read the same process env. |
+| `LINK_SIGNING_SECRET` | Links already sent (notifications in the tray, digest e-mails) stop being recognised: they still open Today, untracked; an old unsubscribe link shows "Link inválido ou expirado" with a way to Settings. No grace period on purpose: the old key is the leaked one. Set it explicitly, or it falls back to `BETTER_AUTH_SECRET`. |
+| `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | Nothing, if the new key is set before the old one is deleted. |
+| `BETTER_AUTH_SECRET` | Every session ends at once (cookies are signed with it; nothing in the database depends on it). The next page asks to sign in again and returns to where the user was; sets typed offline are sent after signing in. A Google sign-in mid-redirect fails once. |
+| `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` | Each subscribed device renews itself the next time the app is opened (`PushKeyHeal`, `renewPushSubscription`): no prompt, the opt-in row is the proof. Until then, pushes to that device are rejected and logged as `[push] rejected`. Check that the pair matches before setting it. |
+| `GOOGLE_CLIENT_SECRET` | Nothing, if a second secret is added in the Google console first and the old one is deleted after the deploy. |
+| Database password | The app holds its pool for the life of the process; `scripts/backup-prod.sh` uses the Postgres container's own `DATABASE_URL`, so restart the Postgres service after the change or the next deploy aborts at its backup. |
+
+Order:
+
+1. Ship the code that heals push subscriptions (done in 2026-11). Check that a
+   subscribed phone still gets the end-of-rest notification.
+2. Generate locally: `openssl rand -base64 32` for `BETTER_AUTH_SECRET`,
+   `CRON_SECRET` and `LINK_SIGNING_SECRET`; `npx web-push generate-vapid-keys`
+   for the pair (keep `VAPID_SUBJECT`).
+3. Invisible ones, one deploy: `CRON_SECRET`, `LINK_SIGNING_SECRET`, the Resend
+   values. Check the boot line (scheduler on), a reminders heartbeat within
+   about 6 minutes, no `tick answered 401`.
+4. Visible ones, one deploy: `BETTER_AUTH_SECRET`, the VAPID pair, the new
+   `GOOGLE_CLIENT_SECRET`. Check: sign in with Google; open the app on a phone
+   with notifications on; a short rest with the phone locked notifies; no
+   `[push] rejected` line for that device afterwards. Then delete the old Google
+   secret.
+5. Database password last, alone, at a quiet hour: change it on the Postgres
+   service, point the web service's `DATABASE_URL` at it, deploy, restart the
+   Postgres service, then run `scripts/backup-prod.sh` once to prove backups
+   still work.
+6. For a week, `[push] rejected` lines should stop once each device has opened
+   the app; any left are devices nobody opens, removed by housekeeping.

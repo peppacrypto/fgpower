@@ -6,7 +6,9 @@ import { RouteAnnouncer } from "@/components/nav/route-announcer";
 import { UnreadProvider } from "@/components/nav/unread-provider";
 import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { ResumeRefresh } from "@/components/pwa/resume-refresh";
+import { PushKeyHeal } from "@/components/reminders/push-key-heal";
 import { isAdminUser } from "@/lib/auth/roles";
+import { vapidPublicKey } from "@/lib/push/config";
 import { countUnread } from "@/lib/social/notifications";
 import { countOpenReports } from "@/lib/social/notification-reports";
 
@@ -18,6 +20,8 @@ import { countOpenReports } from "@/lib/social/notification-reports";
  * chrome shows for this user — the admin link, the unread-notifications
  * count and, for admins, the reports waiting — so both layouts just pass the
  * user. A count that fails to load is 0: the chrome never breaks a page.
+ * It also hands the browser the server's push key, so a device subscribed
+ * with an older one renews itself (PushKeyHeal).
  */
 export async function AppShell({
   user,
@@ -31,6 +35,7 @@ export async function AppShell({
     countUnread(user.id).catch(() => 0),
     isAdmin ? countOpenReports().catch(() => 0) : Promise.resolve(null),
   ]);
+  const pushKey = vapidPublicKey();
 
   return (
     <UnreadProvider initial={unread} initialOpenReports={openReports}>
@@ -48,6 +53,7 @@ export async function AppShell({
         </div>
         <BottomNav />
         <ResumeRefresh />
+        {pushKey ? <PushKeyHeal vapidPublicKey={pushKey} /> : null}
         <NavHistoryTracker />
         <RouteAnnouncer />
       </div>

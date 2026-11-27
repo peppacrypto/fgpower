@@ -14,6 +14,13 @@ import { isAllowedPushEndpoint } from "./endpoint";
  * is deleted; one that fails otherwise (429, 5xx, network) counts a failure
  * and is dropped by the engine's housekeeping after 5 with no success for 30
  * days. The text never carries loads or body data: it shows on a lock screen.
+ *
+ * A device the push service refuses our credentials for (400/401/403) is kept
+ * too, and logged apart. That is what a subscription made before a VAPID key
+ * change looks like, but also what every device looks like when this server's
+ * own key pair or subject is wrong: deleting would wipe them all on one bad
+ * variable. And the row is the record of the opt-in that the device's renewal
+ * needs (/api/push/subscriptions, `renew`), which is what removes it.
  */
 
 export interface PushPayload {
@@ -126,7 +133,14 @@ async function deliver(userId: string, devices: Device[], payload: PushPayload, 
         await prisma.pushSubscription.deleteMany({ where: { id: device.id } });
         result.removed += 1;
       } else {
-        console.warn("[push] send failed", status || (err instanceof Error ? err.message : err));
+        if (status === 400 || status === 401 || status === 403) {
+          console.warn(
+            "[push] rejected by the push service: subscription made with another VAPID key, or this server's key pair is wrong",
+            status,
+          );
+        } else {
+          console.warn("[push] send failed", status || (err instanceof Error ? err.message : err));
+        }
         await prisma.pushSubscription
           .update({ where: { id: device.id }, data: { failureCount: { increment: 1 } } })
           .catch(() => undefined);

@@ -4,7 +4,7 @@ import { isSameOrigin } from "@/app/api/workout/same-origin";
 import { requireUserOrThrow } from "@/lib/auth/require-user";
 import { SESSION_EXPIRED_ERROR } from "@/lib/auth/session-expired";
 import { prisma } from "@/lib/db";
-import { pushAvailable } from "@/lib/push/config";
+import { pushAvailable, vapidPublicKey } from "@/lib/push/config";
 import { MAX_ENDPOINT_LENGTH, isAllowedPushEndpoint } from "@/lib/push/endpoint";
 import {
   REST_ALERT_MAX_DELAY_MS,
@@ -37,6 +37,9 @@ const deleteSchema = z.object({ seq });
  * Only for a workout in progress, with Settings → Durante o treino's
  * "Notificação no fim do descanso" on, to a device the account subscribed
  * (404 tells the page this one isn't: its hint then shows how to turn it on).
+ * The answer carries the server's push key: the workout screen is never
+ * refreshed on resume, so this is how a page left open across a key change
+ * learns its subscription has to be renewed (rest-notification.ts).
  */
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
     sendPushToDevice(userId, endpoint, payload, { ttlSeconds: 60, urgency: "high", topic: "rest-end" }),
   );
   if (outcome === "full") return NextResponse.json({ scheduled: false }, { status: 429 });
-  return NextResponse.json({ scheduled: outcome === "scheduled" });
+  return NextResponse.json({ scheduled: outcome === "scheduled", key: vapidPublicKey() });
 }
 
 export async function DELETE(request: Request) {
