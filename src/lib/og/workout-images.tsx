@@ -2,7 +2,7 @@ import type { SharedWorkout } from "@/lib/data/share";
 import { isWorkoutMilestone } from "@/lib/programming/milestones";
 import { exerciseLine, formatShareDate, storyStats, stripEmoji, truncate } from "@/lib/social/public-workout";
 import { plural } from "@/lib/utils/format";
-import { corners, mono, OgWordmark, PrTag } from "./parts";
+import { OgFrame, OgWordmark, PrTag, text } from "./parts";
 import { OG, OG_DOMAIN } from "./theme";
 
 /**
@@ -45,41 +45,29 @@ const byline = (a: WorkoutImageData["author"]) => (a.username ? `${a.name} (@${a
 export function WorkoutOgCard({ data, tile }: { data: WorkoutImageData; tile: string }) {
   const long = data.workoutName.length > 34;
   return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        background: OG.BG,
-        position: "relative",
-        padding: 64,
-        fontFamily: "Inter",
-        color: OG.FG,
-      }}
-    >
-      {corners({ inset: 24, length: 40, width: 3 })}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <OgWordmark size={30} tile={tile} />
-        <div style={mono(18)}>{`Treino concluído · ${data.date}`}</div>
-      </div>
-      <div style={{ fontSize: long ? 56 : 72, fontWeight: 800, lineHeight: 1.06, marginTop: 40, letterSpacing: -1.5 }}>
+    <OgFrame>
+      <OgWordmark size={30} tile={tile} />
+      <div style={text(24, 600, OG.ACCENT, { marginTop: 28 })}>{`Treino concluído · ${data.date}`}</div>
+      <div style={text(long ? 56 : 72, 600, OG.FG, { lineHeight: 1.08, letterSpacing: long ? -1.1 : -1.4, marginTop: 6 })}>
         {data.workoutName}
       </div>
-      <div style={{ display: "flex", marginTop: 32, gap: 56 }}>
+      <div style={{ display: "flex", marginTop: 28, gap: 56 }}>
         {data.stats.map((s) => (
           <div key={s.label} style={{ display: "flex", flexDirection: "column" }}>
-            <div style={mono(16)}>{s.label}</div>
-            <div style={{ fontFamily: "Mono", fontWeight: 700, fontSize: 44, marginTop: 4 }}>{s.value}</div>
+            <div style={text(22)}>{s.label}</div>
+            <div style={text(44, 600, OG.FG, { lineHeight: 1.15, marginTop: 2, whiteSpace: "nowrap" })}>{s.value}</div>
           </div>
         ))}
       </div>
       <div style={{ display: "flex", flex: 1 }} />
-      <div style={{ display: "flex", alignItems: "center", gap: 16, borderTop: `3px solid ${OG.FG}`, paddingTop: 20 }}>
-        {data.records.length > 0 ? <PrTag size={18} text={data.records.length === 1 ? "1 PR" : `${data.records.length} PRs`} /> : null}
-        <div style={{ fontSize: 26, fontWeight: 600 }}>{byline(data.author)}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, borderTop: `2px solid ${OG.RULE}`, paddingTop: 20 }}>
+        {data.records.length > 0 ? <PrTag size={20} text={data.records.length === 1 ? "1 PR" : `${data.records.length} PRs`} /> : null}
+        {/* One line whatever the name and handle: a wrapped byline would push the footer out of the panel. */}
+        <div style={text(26, 600, OG.FG, { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" })}>
+          {byline(data.author)}
+        </div>
       </div>
-    </div>
+    </OgFrame>
   );
 }
 
@@ -94,26 +82,45 @@ const CONTENT_WIDTH = 1080 - 2 * PAD_X;
 
 function nameStyle(name: string) {
   const size = name.length <= 26 ? 96 : name.length <= 44 ? 80 : 66;
-  // ~0.56 em per character at 800 weight.
+  // ~0.56 em per character, on the wide side for the 600 weight.
   const perLine = Math.max(1, Math.floor(CONTENT_WIDTH / (size * 0.56)));
   const lines = Math.min(4, Math.ceil(name.length / perLine));
   return { size, height: lines * size * 1.08 };
 }
 
+/**
+ * Lines the caption takes at 34 px, on the safe side: capitals are about a
+ * third wider, and wrapping wastes some of every line. The caption is
+ * clamped to this, so wider text ends on "…" instead of running into the
+ * footer.
+ */
+function captionLines(caption: string): number {
+  const capitals = caption.match(/\p{Lu}/gu)?.length ?? 0;
+  const em = capitals * 0.68 + (caption.length + 2 - capitals) * 0.5; // + the quotes
+  return Math.ceil((em * 34 * 1.1) / CONTENT_WIDTH);
+}
+
+/**
+ * What the story shows and how tall it is (`height`, at most SAFE_HEIGHT).
+ * The numbers are the blocks' heights as StoryImage draws them, rounded up:
+ * change a size or a margin there and change it here (preview.test.ts
+ * measures the drawn image against this).
+ */
 export function storyLayout(data: WorkoutImageData) {
   const name = nameStyle(data.workoutName);
+  const caption = data.caption ? captionLines(data.caption) : 0;
   const fixed =
-    70 + // wordmark row
-    72 + 12 + 20 + 34 + // accent square and kicker
+    71 + // wordmark row
+    64 + 39 + // eyebrow
     20 + name.height +
-    48 + 164 + // stat strip
-    (data.milestone ? 88 : 0) +
-    (data.caption ? 40 + Math.ceil(data.caption.length / 50) * 44 : 0) +
-    112; // footer
+    44 + 147 + // stat tiles
+    (data.milestone ? 85 : 0) +
+    (caption ? 40 + caption * 45 : 0) +
+    24 + 112; // clear space above the footer, footer
   let room = SAFE_HEIGHT - fixed;
   const RECORD_ROW = 136;
   const EXERCISE_ROW = 54;
-  const SECTION_HEAD = 48 + 30;
+  const SECTION_HEAD = 44 + 39;
   let records = 0;
   if (data.records.length > 0 && room >= SECTION_HEAD + RECORD_ROW) {
     records = Math.min(3, data.records.length, Math.floor((room - SECTION_HEAD) / RECORD_ROW));
@@ -127,12 +134,17 @@ export function storyLayout(data: WorkoutImageData) {
     exercises = data.exercises.length <= rows ? data.exercises.length : Math.max(0, Math.min(6, rows - 1));
     exercises = Math.min(6, exercises);
   }
-  return { name, records, exercises, more: data.exercises.length - exercises };
+  const more = data.exercises.length - exercises;
+  // The "+N exercícios" line takes a row of its own.
+  if (exercises > 0) room -= SECTION_HEAD + (exercises + (more > 0 ? 1 : 0)) * EXERCISE_ROW;
+  return { name, captionLines: caption, records, exercises, more, height: SAFE_HEIGHT - room };
 }
 
 /** The story image, 1080×1920. */
 export function StoryImage({ data, tile }: { data: WorkoutImageData; tile: string }) {
   const layout = storyLayout(data);
+  // Only an "h + min" duration is this long; smaller, it stays on one line in its tile.
+  const statSize = data.stats.some((s) => s.value.length > 7) ? 40 : 52;
   return (
     <div
       style={{
@@ -141,79 +153,72 @@ export function StoryImage({ data, tile }: { data: WorkoutImageData; tile: strin
         display: "flex",
         flexDirection: "column",
         background: OG.BG,
-        position: "relative",
         padding: `250px ${PAD_X}px`,
         fontFamily: "Inter",
         color: OG.FG,
       }}
     >
-      {corners({ inset: 56, length: 72, width: 4 })}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <OgWordmark size={44} tile={tile} />
-        <div style={mono(24)}>{`Nº ${data.ordinal}`}</div>
+        <div style={text(26)}>{`Nº ${data.ordinal}`}</div>
       </div>
-      <div style={{ display: "flex", marginTop: 72, width: 12, height: 12, background: OG.ACCENT }} />
-      <div style={{ ...mono(28, OG.ACCENT), marginTop: 20 }}>{`Treino concluído · ${data.date}`}</div>
+      <div style={text(30, 600, OG.ACCENT, { marginTop: 64 })}>{`Treino concluído · ${data.date}`}</div>
       <div
-        style={{
-          fontSize: layout.name.size,
-          fontWeight: 800,
+        style={text(layout.name.size, 600, OG.FG, {
           lineHeight: 1.08,
           marginTop: 20,
           letterSpacing: -2,
           maxHeight: layout.name.height + 8,
           overflow: "hidden",
-        }}
+        })}
       >
         {data.workoutName}
       </div>
-      <div style={{ display: "flex", marginTop: 48, borderTop: `3px solid ${OG.FG}`, borderBottom: `1px solid ${OG.RULE}` }}>
-        {data.stats.map((s, i) => (
+      <div style={{ display: "flex", marginTop: 44, gap: 16 }}>
+        {data.stats.map((s) => (
           <div
             key={s.label}
             style={{
               display: "flex",
               flexDirection: "column",
               flex: 1,
-              padding: "24px 0",
-              paddingLeft: i ? 28 : 0,
-              borderLeft: i ? `1px solid ${OG.RULE}` : "none",
+              minWidth: 0,
+              background: OG.SURFACE,
+              border: `3px solid ${OG.RULE}`,
+              borderRadius: 28,
+              padding: "22px 24px",
+              overflow: "hidden",
             }}
           >
-            <div style={mono(22)}>{s.label}</div>
-            <div style={{ fontFamily: "Mono", fontWeight: 700, fontSize: 56, marginTop: 8 }}>{s.value}</div>
+            <div style={text(24)}>{s.label}</div>
+            <div style={text(statSize, 600, OG.FG, { lineHeight: 1.15, marginTop: 6, whiteSpace: "nowrap" })}>{s.value}</div>
           </div>
         ))}
       </div>
       {data.milestone ? (
-        <div style={{ display: "flex", marginTop: 40 }}>
-          <div style={{ ...mono(30, OG.ACCENT), border: `4px solid ${OG.ACCENT}`, padding: "8px 18px", transform: "rotate(-2deg)" }}>
+        <div style={{ display: "flex", marginTop: 28 }}>
+          <div style={text(28, 600, OG.ACCENT, { background: OG.ACCENT_SOFT, borderRadius: 999, padding: "10px 22px" })}>
             {`Dossiê nº ${data.ordinal}`}
           </div>
         </div>
       ) : null}
       {layout.records > 0 ? (
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ ...mono(24), marginTop: 48 }}>
+          <div style={text(30, 600, OG.FG, { marginTop: 44 })}>
             {data.records.length > layout.records ? `Recordes · ${data.records.length}` : "Recordes"}
           </div>
           {data.records.slice(0, layout.records).map((r) => (
             <div
               key={r.name}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                marginTop: 16,
-                padding: "20px 24px",
-                background: OG.ACCENT_SOFT,
-                borderLeft: `8px solid ${OG.ACCENT}`,
-              }}
+              style={{ display: "flex", alignItems: "center", marginTop: 14, padding: "20px 24px", background: OG.ACCENT_SOFT, borderRadius: 28 }}
             >
               <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 34, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={text(34, 600, OG.FG, { lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" })}>
                   {r.name}
                 </div>
-                <div style={{ fontFamily: "Mono", fontWeight: 700, fontSize: 26, color: OG.MUTED, marginTop: 4 }}>{r.text}</div>
+                <div style={text(26, 400, OG.MUTED, { marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" })}>
+                  {r.text}
+                </div>
               </div>
               <div style={{ display: "flex", marginLeft: 20 }}>
                 <PrTag size={24} text="PR" />
@@ -224,52 +229,37 @@ export function StoryImage({ data, tile }: { data: WorkoutImageData; tile: strin
       ) : null}
       {layout.exercises > 0 ? (
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ ...mono(24), marginTop: 48 }}>{`Exercícios · ${data.exercises.length}`}</div>
+          <div style={text(30, 600, OG.FG, { marginTop: 44 })}>{`Exercícios · ${data.exercises.length}`}</div>
           {data.exercises.slice(0, layout.exercises).map((e, i) => (
             <div key={`${i}-${e.name}`} style={{ display: "flex", alignItems: "baseline", marginTop: 14, gap: 20 }}>
-              <div style={{ fontFamily: "Mono", fontWeight: 700, fontSize: 24, color: OG.REG, width: 40 }}>
-                {String(i + 1).padStart(2, "0")}
-              </div>
               <div
-                style={{
-                  display: "flex",
+                style={text(32, 600, OG.FG, {
+                  lineHeight: 1.2,
                   flex: 1,
                   minWidth: 0,
-                  fontSize: 32,
-                  fontWeight: 600,
                   overflow: "hidden",
                   whiteSpace: "nowrap",
                   textOverflow: "ellipsis",
-                }}
+                })}
               >
                 {e.name}
               </div>
-              <div style={{ fontFamily: "Mono", fontWeight: 700, fontSize: 24, color: OG.MUTED }}>{e.line}</div>
+              <div style={text(26)}>{e.line}</div>
             </div>
           ))}
           {layout.more > 0 ? (
-            <div style={{ ...mono(22), marginTop: 14 }}>{`+${plural(layout.more, "exercício", "exercícios")}`}</div>
+            <div style={text(24, 400, OG.MUTED, { marginTop: 14 })}>{`+${plural(layout.more, "exercício", "exercícios")}`}</div>
           ) : null}
         </div>
       ) : null}
       {data.caption ? (
-        <div style={{ display: "flex", marginTop: 40, fontSize: 34, lineHeight: 1.3, color: OG.FG }}>{`“${data.caption}”`}</div>
+        <div style={text(34, 400, OG.FG, { display: "block", lineClamp: layout.captionLines, marginTop: 40 })}>{`“${data.caption}”`}</div>
       ) : null}
       <div style={{ display: "flex", flex: 1 }} />
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-end",
-          borderTop: `1px solid ${OG.RULE}`,
-          paddingTop: 28,
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 34, fontWeight: 800 }}>Treine com um motivo.</div>
-          <div style={{ ...mono(22), marginTop: 8 }}>
-            {data.author.username ? `@${data.author.username} · ${OG_DOMAIN}` : OG_DOMAIN}
-          </div>
+      <div style={{ display: "flex", flexDirection: "column", borderTop: `3px solid ${OG.RULE}`, paddingTop: 28 }}>
+        <div style={text(34, 600, OG.FG, { lineHeight: 1.2 })}>Treine com um motivo.</div>
+        <div style={text(24, 400, OG.MUTED, { marginTop: 8 })}>
+          {data.author.username ? `@${data.author.username} · ${OG_DOMAIN}` : OG_DOMAIN}
         </div>
       </div>
     </div>

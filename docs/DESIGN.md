@@ -111,3 +111,22 @@ readable as text or a symbol.
 Same tokens, same hierarchy (`:root[data-theme="dark"]` and the
 `prefers-color-scheme` block). Never special-case a component with `dark:`
 colors when a token exists.
+
+## Share images
+
+The generated link previews and the story (`src/lib/og/`, next/og) follow the
+same clean light system, at image scale:
+
+- A fixed light palette mirrored in `src/lib/og/theme.ts` (Satori can't read
+  CSS variables); `theme.test.ts` pins it to `globals.css` `:root` and checks
+  every text/background pair at WCAG AA. A preview looks the same in every app.
+- Inter only, weights 400 / 600 / 800 (800 for the wordmark and the brand
+  headline). No mono, no uppercase micro-labels, sentence case.
+- Hairlines 2px on the 1200×630 cards and 3px on the 1080×1920 story (about
+  1px at the size they are seen); radii 40 (panel) / 28 (tile) / 12 (chip);
+  no shadow.
+- Look at them before shipping a change:
+  `OG_PREVIEW_DIR=/tmp/og npx vitest run src/lib/og/preview.test.ts` writes
+  every card and story from the fixtures in `src/lib/og/fixtures.ts`. The
+  site's default preview (`src/app/opengraph-image.jpg`) is rebuilt with
+  `npm run og:landing`.

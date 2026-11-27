@@ -3,16 +3,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
- * The share images' fonts (Inter 400/600/800, JetBrains Mono 700) and the
- * brand tile, read once per process from the repo (assets/og, OFL) — Satori
- * reads TTF, not the app's woff2, and next/og only bundles one Geist weight.
- * Nothing is fetched at render time.
+ * The share images' fonts (Inter 400/600/800 — the only weights a card may
+ * ask for) and the brand tile, read once per process from the repo
+ * (assets/og, OFL) — Satori reads TTF, not the app's woff2, and next/og only
+ * bundles one Geist weight. Nothing is fetched at render time.
  */
 
 export interface OgFont {
   name: string;
   data: ArrayBuffer;
-  weight: 400 | 600 | 700 | 800;
+  weight: 400 | 600 | 800;
   style: "normal";
 }
 
@@ -29,7 +29,6 @@ export function ogFonts(): Promise<OgFont[]> {
     font("Inter-Regular.ttf", "Inter", 400),
     font("Inter-SemiBold.ttf", "Inter", 600),
     font("Inter-ExtraBold.ttf", "Inter", 800),
-    font("JetBrainsMono-Bold.ttf", "Mono", 700),
   ]).catch((err) => {
     fonts = null;
     throw err;

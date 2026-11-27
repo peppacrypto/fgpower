@@ -1,16 +1,19 @@
 /**
- * The share images' palette: the dark theme's tokens (globals.css), fixed —
- * a preview looks the same in every app and chat.
+ * The share images' palette: the clean light tokens of globals.css `:root`,
+ * fixed — a preview looks the same in every app and chat. Satori can't read
+ * CSS variables, so the values are repeated here; theme.test.ts keeps them
+ * in step.
  */
 export const OG = {
-  BG: "#0a0a0b",
-  FG: "#f2f3f5",
-  MUTED: "#9aa0aa",
-  ACCENT: "#c3ff4d",
-  ACCENT_INK: "#0e1408",
-  ACCENT_SOFT: "#1e2a0a",
-  RULE: "#2a2d33",
-  REG: "#5c6672",
+  BG: "#f7f8f6",
+  SURFACE: "#ffffff",
+  SURFACE_2: "#f0f2ef",
+  RULE: "#e1e6e1",
+  FG: "#17201b",
+  MUTED: "#5e6a63",
+  ACCENT: "#246b4a",
+  ACCENT_INK: "#ffffff",
+  ACCENT_SOFT: "#ecf3ed",
 } as const;
 
 /** The domain printed on images (the link itself is in the post's text). */

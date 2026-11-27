@@ -1,7 +1,8 @@
 /**
  * Builds the site's default link preview, src/app/opengraph-image.jpg
- * (1200×630): the full fg-banner-letlive art (never cropped), an accent rule,
- * then "TREINE COM UM MOTIVO." with the free line and the wordmark. JPEG,
+ * (1200×630): the full fg-banner-letlive art (never cropped) over a band in
+ * the app's clean light style (docs/DESIGN.md): "Treine com um motivo." with
+ * the free line and the wordmark, the colours of src/lib/og/theme.ts. JPEG,
  * because WhatsApp drops previews much over ~300 KB (the PNG is ~1.2 MB).
  *
  * Run once after changing the art or the copy, and commit the output:
@@ -25,15 +26,17 @@ const font = (file) => readFileSync(join(root, "assets/og", file));
 const fonts = [
   { name: "Inter", data: font("Inter-Regular.ttf"), weight: 400, style: "normal" },
   { name: "Inter", data: font("Inter-ExtraBold.ttf"), weight: 800, style: "normal" },
-  { name: "Mono", data: font("JetBrainsMono-Bold.ttf"), weight: 700, style: "normal" },
 ];
 
 const WIDTH = 1200;
 const HEIGHT = 630;
 const BANNER_HEIGHT = 401;
-const BG = "#0a0a0b";
-const FG = "#f2f3f5";
-const ACCENT = "#c3ff4d";
+// The light tokens of globals.css :root, as in src/lib/og/theme.ts.
+const BG = "#f7f8f6";
+const FG = "#17201b";
+const MUTED = "#5e6a63";
+const ACCENT = "#246b4a";
+const RULE = "#e1e6e1";
 
 const tile = `data:image/png;base64,${readFileSync(join(root, "public/brand/fgpower-tile.png")).toString("base64")}`;
 const bannerJpeg = await sharp(join(root, "public/brand/fg-banner-letlive.webp"))
@@ -41,15 +44,6 @@ const bannerJpeg = await sharp(join(root, "public/brand/fg-banner-letlive.webp")
   .jpeg({ quality: 90 })
   .toBuffer();
 const banner = `data:image/jpeg;base64,${bannerJpeg.toString("base64")}`;
-
-const mono = (size, color) => ({
-  fontFamily: "Mono",
-  fontWeight: 700,
-  fontSize: size,
-  letterSpacing: size * 0.16,
-  textTransform: "uppercase",
-  color,
-});
 
 const wordmark = (size) =>
   h(
@@ -77,19 +71,18 @@ const card = h(
         alignItems: "center",
         justifyContent: "space-between",
         padding: "0 64px",
-        borderTop: `3px solid ${ACCENT}`,
+        borderTop: `2px solid ${RULE}`,
       },
     },
     h(
       "div",
       { style: { display: "flex", flexDirection: "column" } },
+      h("div", { style: { display: "flex", fontSize: 60, fontWeight: 800, letterSpacing: -1.2, lineHeight: 1 } }, "Treine com um motivo."),
       h(
         "div",
-        { style: { display: "flex", fontSize: 60, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1 } },
-        "TREINE COM UM",
-        h("span", { style: { color: ACCENT, marginLeft: 16 } }, "MOTIVO."),
+        { style: { display: "flex", fontSize: 24, fontWeight: 400, color: MUTED, marginTop: 16 } },
+        "Grátis · sem cartão · musculação com evidência",
       ),
-      h("div", { style: { ...mono(20, FG), marginTop: 18 } }, "Grátis · sem cartão · musculação com evidência"),
     ),
     wordmark(34),
   ),
