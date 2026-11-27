@@ -44,6 +44,62 @@ fractional sets. FGPOWER's thresholds are set conservatively inside the range th
 literature actually supports (see `training-volume` on `/app/science` for full
 citations) — they are a sanity check, not a claimed optimum.
 
+#### Muscle credit map (P02)
+
+Direct and secondary credit come from the exercise-to-muscle map (`ExerciseMuscle`, seeded
+from `prisma/seed-data/exercises.generated.json`: `primaryMuscles` = 1 set,
+`secondaryMuscles` = 0.5). The program analysis, Today's weekly review, the builder's volume
+strip, Progress and the exercise page all read the same rows.
+
+P02: squats, leg presses, hack squats, lunges, split squats and step-ups (movement patterns
+`squat` and `lunge`), hip thrusts and glute bridges give the **hamstrings no credit**. The
+basis is MRI work on squats, leg presses and hip thrusts that found no hamstring growth;
+lunges, split squats and step-ups follow by pattern. So none of those exercises lists
+`hamstrings` as a secondary muscle (an exercise whose source names the hamstrings as its
+prime mover keeps them as primary). Hinges, deadlifts, kickbacks, reverse
+hyperextensions and supermans keep their hamstring credit. Enforced by
+`prisma/seed-data/muscle-credit.test.ts`.
+
+The muscle fields are hand-fixed in the catalog: `scripts/build-exercise-catalog.mjs` keeps
+`primaryMuscles` and `secondaryMuscles` for existing slugs on a rebuild (`HAND_FIXED_FIELDS`),
+and `prisma/seed.ts` recreates each exercise's muscle rows from the file on every seed, so a
+change to the file reaches the database on the next deploy without a migration. The rest of
+the map (calves and adductors on squats, the deltoid heads) has not been audited against P02
+yet.
+
+#### Weekly review against the plan
+
+Today's "Séries por músculo" (Monday and Tuesday) and the weekly e-mail judge last week's
+working sets per muscle against the program it was trained under
+(`src/lib/training/week-review.ts`). The plan is the program's weekly sets per muscle counted
+exactly as rule 1 counts them (`plannedWeeklySets`: direct plus half credit, scaled by
+sessions per week over days).
+
+**Constants:** `UNDER_PLAN_SHARE = 0.2`, `UNDER_PLAN_MIN_SETS = 2`,
+`GD_FULL_VOLUME_FROM_WEEK = 3`.
+
+- **Which muscles are listed:** every muscle that got a set, plus, when a plan applies, every
+  muscle the program trains directly (at least one planned direct set). A muscle the program
+  only assists is listed only when it got a set and is never flagged against the plan.
+  Nothing is cut: flagged muscles come first.
+- **Nenhuma série:** a muscle the program trains directly with no set at all last week.
+- **Abaixo do plano:** at least 2 sets **and** at least 20% under the planned fractional sets
+  (rounded to half a set). One skipped set never flags.
+- **Abaixo de 4 / acima de 28 diretas:** the references above (low also when the muscle has
+  only assisting sets but the program trains it directly).
+
+**When the plan is compared.** The set table is the week's prescription only where no week
+note cuts it. So the full comparison runs only for a GD block from its program week 3 on
+(weeks 1–2 cut sets in the note) or a program with no weekly guidance at all (a user-built
+plan, from week 1). Every other program gets only the "nenhuma série" flag: other templates
+taper or cut sets in their notes, and a program whose frequency differs from its day count
+(A/B at 3×/week) has real weeks that are ABA or BAB, never the planned average. No comparison
+at all in a deload or test week, an entry week, a week judged by another program, or the week
+a program was activated after its Monday.
+
+When the week was short of workouts, the one-line summary counts the muscles instead of
+listing them ("Abaixo do plano: 6 músculos (faltaram 2 treinos)").
+
 ### 2. Total working sets per session
 
 **Constant:** `HIGH_SESSION_WORKING_SETS_THRESHOLD = 30`.
@@ -146,8 +202,22 @@ with Epley at the same reps in reserve, if the next load would put the sets belo
 bottom of the range, it first asks for more reps at the current load — as many as make
 the new load land in the range, capped by `extendedRepCap` (25; 30 for calves and
 lateral raises; never past ~2× the range's top) — and suggests the jump once they are
-done (or once the cap is reached, with a "volte para …" fallback). If a jump leaves most
-sets below the range at one load, it suggests one step back (`kind: "decrease"`).
+done (or once the cap is reached, with a "volte para …" fallback). A load is too heavy
+for the range (`loadVerdict` in `src/lib/training/next-load.ts`) when most of its sets
+(two or more) fell below the range, or one set fell 2+ reps short with the mean also under
+the range (a timed hold's seconds use only the first clause). Then the advice is one step
+back (`kind: "decrease"`), loaded holds and belt loads included; a step earned only by the
+single deep miss is skipped when it is more than 10% of the load. A single set one rep
+short holds the load ("complete N reps").
+
+Different loads in one session (a pyramid, a top set and back-offs, a cut after a missed
+set) are judged load by load. The working load is the heaviest load whose sets held the
+range; each row keeps its own load and is never raised above it (`rowLoadsKg`, the per-row
+ghost in the set table), and a heavier load that proved too heavy sends the advice back to
+the working load. The way up has three stages: repeat the loads and add reps; once every
+set reaches the top of the range, the working load in every set; then the next load. Such
+a session never earns an increase directly. Deload and ease-back keep each row's own load
+(or ~90% of it) the same way.
 
 Equipment availability uses the same map: `exerciseGear` lists the apparatus an exercise
 can be done on (anyOf), Profile `missingGear` holds what the user's gym lacks, and
