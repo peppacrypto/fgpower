@@ -17,3 +17,12 @@ export function validateEditRow(row: { weight: string; reps: string; rir: string
   if (row.rir.trim() !== "" && parseDecimalInput(row.rir) === null) return "rir";
   return null;
 }
+
+/**
+ * True when no row would still count after saving: every row is taken out or
+ * is a warm-up (as it was, or as staged). The server refuses that too (EMPTY):
+ * a workout without a working set is "Excluir treino".
+ */
+export function leavesNoWorkingSet(rows: readonly { removed: boolean; warmup: boolean }[]): boolean {
+  return rows.every((r) => r.removed || r.warmup);
+}

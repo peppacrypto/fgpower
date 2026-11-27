@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Info, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Info, Plus, Trash2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { formatDecimal, type SetKind } from "@/lib/training/set-plan";
 import { formatKg, plural } from "@/lib/utils/format";
@@ -27,6 +27,10 @@ export interface SetTableRowModel {
   missing: "weight" | "reps" | null;
   /** A ✓'d set that beats the user's record (pr-moment): the row's square "PR" mark. */
   record?: boolean;
+  /** A warm-up the user marked (was a working row): shown with the warm-ups, with its undo under it. */
+  marked?: boolean;
+  /** Its kind change is on its way to the server: the row's kind controls wait. */
+  kindBusy?: boolean;
 }
 
 /** Accessible names of the boxes ("Série 2 — kg"). */
@@ -67,6 +71,9 @@ export function SetTable({
   loadCheck = null,
   onConfirmLoad,
   onFixLoad,
+  onMarkWarmup,
+  onRowMenu,
+  onUnmarkWarmup,
 }: {
   warmups: SetTableRowModel[];
   prescribed: SetTableRowModel[];
@@ -93,16 +100,28 @@ export function SetTable({
   timed?: boolean;
   /** The row whose "PR" mark was just earned: it pops in (once per tap). */
   flashRowId?: { id: string; n: number } | null;
-  /** A ✓ held back because its load is far from the reference ("225 kg? Último: 22,5 kg"). */
-  loadCheck?: { id: string; text: string } | null;
+  /**
+   * A ✓ held back because its load is far from the reference ("225 kg? Último: 22,5 kg").
+   * `warmup`: it may be a warm-up typed in a working row — "É aquecimento" is offered too.
+   */
+  loadCheck?: { id: string; text: string; warmup?: boolean } | null;
   onConfirmLoad?: (id: string) => void;
   onFixLoad?: (id: string) => void;
+  /** "É aquecimento" on the load question. */
+  onMarkWarmup?: (id: string) => void;
+  /** The number of a prescribed or extra row was tapped: its menu (mark as warm-up). */
+  onRowMenu?: (id: string) => void;
+  /** "Contar como série do treino" under a row the user marked as warm-up. */
+  onUnmarkWarmup?: (id: string) => void;
 }) {
-  const rowProps = { onChange, onBlurRow, onToggle, timed, flashRowId, loadCheck, onConfirmLoad, onFixLoad };
+  const rowProps = { onChange, onBlurRow, onToggle, timed, flashRowId, loadCheck, onConfirmLoad, onFixLoad, onMarkWarmup, onRowMenu };
+  // The fold (Registrar/Ocultar, the one-line ramp) is the program's warm-ups'; rows the user marked always show.
+  const { program: programWarmups, marked } = splitWarmups(warmups);
   // Rows holding something stay open: a logged warm-up is never hidden.
-  const warmupsHaveData = warmups.some((r) => r.done || r.values.weight.trim() !== "" || r.values.reps.trim() !== "");
-  const showWarmupRows = warmupsOpen || warmupsHaveData;
-  const ramp = warmups
+  const warmupsHaveData = programWarmups.some((r) => r.done || r.values.weight.trim() !== "" || r.values.reps.trim() !== "");
+  const showWarmupRows = programWarmups.length > 0 && (warmupsOpen || warmupsHaveData);
+  const warmupRowsShown = showWarmupRows || marked.length > 0;
+  const ramp = programWarmups
     .filter((r) => r.suggestion.weightKg !== null && r.suggestion.reps !== null)
     .map((r) => `~${formatKg(r.suggestion.weightKg)} × ${r.suggestion.reps}`);
   const hintText = (
@@ -140,9 +159,15 @@ export function SetTable({
         <section aria-label="Aquecimento" className="mb-3">
           <div className="flex items-center justify-between gap-3">
             <p className="eyebrow">
-              Aquecimento · <span className="font-normal">opcional</span>
+              Aquecimento
+              {programWarmups.length > 0 ? (
+                <>
+                  {" "}
+                  · <span className="font-normal">opcional</span>
+                </>
+              ) : null}
             </p>
-            {warmupsHaveData ? null : (
+            {warmupsHaveData || programWarmups.length === 0 ? null : (
               <button
                 type="button"
                 onClick={onToggleWarmups}
@@ -155,19 +180,10 @@ export function SetTable({
               </button>
             )}
           </div>
-          {showWarmupRows ? (
-            <div className="mt-1.5">
-              {columns}
-              <div className="flex flex-col gap-1.5">
-                {warmups.map((row) => (
-                  <SetRowInputs key={row.id} row={row} {...rowProps} />
-                ))}
-              </div>
-            </div>
-          ) : (
+          {showWarmupRows || programWarmups.length === 0 ? null : (
             // One quiet line (12px keeps it to one line on a 390px phone): the sets come first.
             <p className="text-xs leading-5 text-muted tabular-nums">
-              {plural(warmups.length, "série leve", "séries leves")}
+              {plural(programWarmups.length, "série leve", "séries leves")}
               {ramp.length > 0 ? (
                 <>
                   : <span className="text-foreground">{ramp.join(" · ")}</span>
@@ -177,6 +193,25 @@ export function SetTable({
               )}
             </p>
           )}
+          {warmupRowsShown ? (
+            <div className="mt-1.5">
+              {columns}
+              <div className="flex flex-col gap-1.5">
+                {showWarmupRows
+                  ? programWarmups.map((row) => <SetRowInputs key={row.id} row={row} {...rowProps} />)
+                  : null}
+                {marked.map((row) => (
+                  <div key={row.id}>
+                    <SetRowInputs row={row} {...rowProps} />
+                    <UnmarkWarmupButton row={row} onUnmark={() => onUnmarkWarmup?.(row.id)} />
+                  </div>
+                ))}
+              </div>
+              {marked.length > 0 ? (
+                <p className="mt-1 px-1 text-xs leading-snug text-muted">Não conta para recordes, volume nem próxima carga.</p>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -198,7 +233,7 @@ export function SetTable({
           ) : null}
         </div>
         {hint.mode === "folded" && hint.open ? hintText : null}
-        {warmups.length > 0 && showWarmupRows ? null : columns}
+        {warmupRowsShown ? null : columns}
         <div className="flex flex-col gap-1.5">
           {prescribed.map((row) => (
             <SetRowInputs key={row.id} row={row} {...rowProps} />
@@ -286,6 +321,39 @@ function RemoveExtraButton({ row, onRemove }: { row: SetTableRowModel; onRemove:
   );
 }
 
+/**
+ * Counts a marked warm-up again: one tap (the row's values stay as they are),
+ * left-aligned under the row, away from the ✓ column. Takes focus after a
+ * mark, so the undo is right there and no keyboard pops up.
+ */
+function UnmarkWarmupButton({ row, onUnmark }: { row: SetTableRowModel; onUnmark: () => void }) {
+  return (
+    <div className="mt-1 flex justify-start">
+      <button
+        type="button"
+        data-kind-undo={row.id}
+        onClick={onUnmark}
+        disabled={row.sync === "sending" || row.kindBusy === true}
+        aria-label={`${rowName(row)} — contar como série do treino`}
+        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs text-muted hover:text-foreground disabled:opacity-40"
+      >
+        <Undo2 className="size-3.5" />
+        Contar como série do treino
+      </button>
+    </div>
+  );
+}
+
+/** The program's warm-ups (they ramp and fold) and the rows the user marked as warm-up, each in order. */
+export function splitWarmups<R extends Pick<SetTableRowModel, "marked">>(warmups: R[]): { program: R[]; marked: R[] } {
+  return { program: warmups.filter((r) => !r.marked), marked: warmups.filter((r) => r.marked) };
+}
+
+/** The number button's accessible name: its menu, and the record it holds (the visible "PR" is inside it). */
+export function rowMenuLabel(row: Pick<SetTableRowModel, "kind" | "ordinal" | "record">): string {
+  return `${rowName(row)} — opções${row.record ? " · recorde pessoal" : ""}`;
+}
+
 function BlockLabel({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <p className={cn("mb-1.5 text-[15px] font-semibold leading-snug text-foreground", className)}>
@@ -316,6 +384,8 @@ function SetRowInputs({
   loadCheck,
   onConfirmLoad,
   onFixLoad,
+  onMarkWarmup,
+  onRowMenu,
 }: {
   row: SetTableRowModel;
   onChange: (id: string, field: DraftField, value: string) => void;
@@ -323,9 +393,11 @@ function SetRowInputs({
   onToggle: (id: string) => void;
   timed: boolean;
   flashRowId: { id: string; n: number } | null;
-  loadCheck: { id: string; text: string } | null;
+  loadCheck: { id: string; text: string; warmup?: boolean } | null;
   onConfirmLoad?: (id: string) => void;
   onFixLoad?: (id: string) => void;
+  onMarkWarmup?: (id: string) => void;
+  onRowMenu?: (id: string) => void;
 }) {
   const name = rowName(row);
   const missingId = useId();
@@ -406,6 +478,19 @@ function SetRowInputs({
           ? `Falta ${timed ? "segundos" : "reps"} · ✓ preenche ${formatDecimal(row.suggestion.reps)}`
           : `Falta ${timed ? "segundos" : "reps"} · a série não conta`
         : null;
+  const labelClass = cn(
+    "flex flex-col items-center justify-center gap-1 text-center text-[15px] font-semibold leading-none tabular-nums",
+    row.kind === "WARMUP" ? "text-muted" : row.kind === "EXTRA" ? "text-warning" : "text-foreground",
+  );
+  const prMark = row.record ? (
+    <span
+      ref={markRef}
+      data-pr-mark
+      className="inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-accent px-1 py-0.5 text-xs font-bold leading-none text-accent-foreground"
+    >
+      PR<span className="sr-only"> · recorde pessoal</span>
+    </span>
+  ) : null;
   return (
     <div
       data-set-row={row.id}
@@ -423,23 +508,29 @@ function SetRowInputs({
           row.done ? "bg-accent-soft" : row.kind === "EXTRA" ? "bg-surface-2" : "",
         )}
       >
-        <span
-          className={cn(
-            "flex flex-col items-center justify-center gap-1 text-center text-[15px] font-semibold leading-none tabular-nums",
-            row.kind === "WARMUP" ? "text-muted" : row.kind === "EXTRA" ? "text-warning" : "text-foreground",
-          )}
-        >
-          {rowLabel(row)}
-          {row.record ? (
-            <span
-              ref={markRef}
-              data-pr-mark
-              className="inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-accent px-1 py-0.5 text-xs font-bold leading-none text-accent-foreground"
-            >
-              PR<span className="sr-only"> · recorde pessoal</span>
-            </span>
-          ) : null}
-        </span>
+        {row.kind !== "WARMUP" && onRowMenu ? (
+          // The row's menu (mark as warm-up) from its number: no sixth column at 390px. The
+          // dotted underline is the RIR header's "tap me"; 44 × 48 px, reaching into the row's padding.
+          <button
+            type="button"
+            onClick={() => onRowMenu(row.id)}
+            disabled={row.kindBusy === true}
+            aria-haspopup="dialog"
+            aria-label={rowMenuLabel(row)}
+            className={cn(
+              labelClass,
+              "-ml-2 min-h-12 w-[calc(100%+0.5rem)] rounded-[var(--radius-md)] hover:bg-surface-2 disabled:opacity-40",
+            )}
+          >
+            <span className="underline decoration-dotted underline-offset-2">{rowLabel(row)}</span>
+            {prMark}
+          </button>
+        ) : (
+          <span className={labelClass}>
+            {rowLabel(row)}
+            {prMark}
+          </span>
+        )}
         {field("weight", FIELD_LABEL.weight, formatDecimal(row.suggestion.weightKg), "decimal")}
         {field("reps", fieldLabel("reps", timed), formatDecimal(row.suggestion.reps), "numeric")}
         {field("rir", "RIR", "–", "decimal")}
@@ -461,8 +552,12 @@ function SetRowInputs({
       </div>
       {checking ? (
         // A load far from the reference (a typo: "225" for 22,5) is asked about before it counts (W-088).
+        // With "É aquecimento" (a warm-up typed in a working row?), the question takes its own
+        // line and the three buttons the line below: beside them it would be squeezed to ~60px.
         <div role="alert" className="mt-1 flex flex-wrap items-center gap-x-3 rounded-[var(--radius-md)] bg-warning-soft px-3 py-1 text-[13px]">
-          <span className="min-w-0 flex-1 font-semibold text-foreground">{checking.text}</span>
+          <span className={cn("min-w-0 font-semibold text-foreground", checking.warmup ? "basis-full pt-1.5" : "flex-1")}>
+            {checking.text}
+          </span>
           <span className="flex shrink-0 gap-1">
             <button
               type="button"
@@ -471,6 +566,15 @@ function SetRowInputs({
             >
               Corrigir
             </button>
+            {checking.warmup ? (
+              <button
+                type="button"
+                onClick={() => onMarkWarmup?.(row.id)}
+                className="min-h-11 px-2 font-semibold text-foreground underline underline-offset-2"
+              >
+                É aquecimento
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => onConfirmLoad?.(row.id)}

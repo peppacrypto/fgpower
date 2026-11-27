@@ -18,6 +18,7 @@ import {
   finishStaleWorkoutSessionAndOpen,
   finishWorkoutSession,
   removeSet,
+  setSetWarmup,
   skipExercise,
   swapExercise,
   type ExerciseChangeResult,
@@ -39,6 +40,7 @@ import {
   type SuggestContext,
   type SuggestedValues,
 } from "@/lib/training/set-plan";
+import { isMarkedWarmup } from "@/lib/training/set-kind";
 import { formatKg, formatRir, plural } from "@/lib/utils/format";
 import { afterWorkingSet, memberOnTurn, type FlowMember } from "@/lib/training/superset-flow";
 import { groupRule } from "@/lib/programming/groups";
@@ -75,6 +77,8 @@ import { hasLoadSteps } from "./gear-words";
 import { TechniqueSheet } from "./technique-sheet";
 import { markWorkoutVisited, readShownExercise, rememberShownExercise } from "./workout-visit";
 import { WorkoutActionError } from "./action-error";
+import { asksWarmup, warmupQuestionText } from "./warmup-question";
+import { SetKindSheet } from "./set-kind-sheet";
 import { EXERCISE_NOTE_MAX, formatRestClock } from "@/lib/validation/program-builder-constants";
 import type { ExecutionExerciseLog, ExecutionGroup, ExecutionSession, ExecutionSetLog } from "./types";
 import type { ExerciseOption } from "@/lib/data/workout-session";
@@ -295,18 +299,58 @@ interface ExerciseRows {
   extras: SetTableRowModel[];
 }
 
-function buildRows(
+/**
+ * Kind changes on their way to the server (setSetWarmup): set id → asked kind
+ * (true = warm-up). The row moves at once; the replacement row arrives with
+ * the action's refresh.
+ */
+type KindPending = Record<string, boolean>;
+
+/** A set's kind as the screen shows it: a kind change in flight wins over the server's. */
+function shownSetType(set: ExecutionSetLog, kindPending: KindPending): ExecutionSetLog["setType"] {
+  const pending = kindPending[set.id];
+  if (pending === undefined) return set.setType;
+  return pending ? "WARMUP" : set.setType === "WARMUP" ? "WORKING" : set.setType;
+}
+
+/**
+ * Drops the kind changes the server data now agrees with (or whose row is
+ * gone). Judged on the data, not on when the action resolved, so the row
+ * never flickers back between the action's answer and its refresh.
+ */
+export function settledKindPending(pending: KindPending, sets: ReadonlyMap<string, ExecutionSetLog>): KindPending {
+  let next: KindPending | null = null;
+  for (const [id, warmup] of Object.entries(pending)) {
+    const set = sets.get(id);
+    if (set && (set.setType === "WARMUP") !== warmup) continue;
+    next ??= { ...pending };
+    delete next[id];
+  }
+  return next ?? pending;
+}
+
+export function buildRows(
   ex: ExecutionExerciseLog,
   drafts: Drafts,
   current: ExecutionSession,
   sync: SyncState,
   errors: Record<string, string>,
   loggedOut: boolean,
+  kindPending: KindPending = {},
 ): ExerciseRows {
-  const plan = planRows(ex.sets);
+  const plan = planRows(
+    ex.sets.map((s) => (s.id in kindPending ? { ...s, setType: shownSetType(s, kindPending) } : s)),
+  );
   const ctx: SuggestContext = {
     previous: ex.previousSets,
-    target: ex.advice ? { kind: ex.advice.kind, loadKg: ex.advice.loadKg, targetReps: ex.advice.targetReps } : null,
+    target: ex.advice
+      ? {
+          kind: ex.advice.kind,
+          loadKg: ex.advice.loadKg,
+          targetReps: ex.advice.targetReps,
+          rowLoadsKg: ex.advice.rowLoadsKg ?? null,
+        }
+      : null,
     prescribedReps: firstTimeReps(ex.repMin, ex.repMax, { bodyweight: ex.bodyweight }),
     bodyweight: ex.bodyweight,
   };
@@ -316,14 +360,15 @@ function buildRows(
   const lastTop = Math.max(0, ...ex.previousSets.map((s) => s.weightKg ?? 0));
   const carries = (kg: number, done: boolean) =>
     done || kg <= 0 || lastTop === 0 || (kg <= lastTop * LOAD_JUMP_UP && kg >= lastTop * LOAD_JUMP_DOWN);
-  let above: SuggestedValues | null = null;
+  // The row it came from lets a per-row plan (a pyramid) keep each row's own load (suggestFor).
+  let above: (SuggestedValues & { ordinal?: number }) | null = null;
   const toModel = (r: (typeof plan.prescribed)[number], given?: SuggestedValues): SetTableRowModel => {
     const values = shownValues(r.set, drafts, current);
     const suggestion = given ?? suggestFor(r.kind, r.ordinal, above, ctx);
     const p = parseRow(values, ex.bodyweight);
     const isDone = shownDone(r.set, drafts, current);
     if (r.kind !== "WARMUP" && p.weightKg !== null && carries(p.weightKg, isDone)) {
-      above = { weightKg: p.weightKg, reps: p.reps ?? suggestion.reps };
+      above = { weightKg: p.weightKg, reps: p.reps ?? suggestion.reps, ordinal: r.kind === "PRESCRIBED" ? r.ordinal : undefined };
     }
     const hasW = values.weight.trim() !== "";
     const hasR = values.reps.trim() !== "";
@@ -357,12 +402,20 @@ function buildRows(
       ? typedFirst
       : first.suggestion.weightKg
     : null;
-  const ramp = warmupSuggestions(plan.warmups.length, workingLoad, ex.loadGrid);
-  return {
-    warmups: plan.warmups.map((r, i) => toModel(r, ramp[i])),
-    prescribed,
-    extras,
-  };
+  // Only the program's warm-ups ramp; a row the user marked keeps what it holds, with no grey numbers.
+  const isMarked = (set: ExecutionSetLog) => kindPending[set.id] === true || isMarkedWarmup(set, ex.warmupSets);
+  const programWarmups = plan.warmups.filter((r) => !isMarked(r.set));
+  const ramp = warmupSuggestions(programWarmups.length, workingLoad, ex.loadGrid);
+  const warmups = plan.warmups.map((r) => {
+    if (!isMarked(r.set)) return toModel(r, ramp[programWarmups.indexOf(r)]);
+    return { ...toModel(r, { weightKg: null, reps: null }), marked: true };
+  });
+  // A row whose kind change isn't on screen from the server yet: its kind controls wait.
+  for (const row of [...warmups, ...prescribed, ...extras]) {
+    const set = ex.sets.find((s) => s.id === row.id);
+    if (set && row.id in kindPending && (set.setType === "WARMUP") !== kindPending[row.id]) row.kindBusy = true;
+  }
+  return { warmups, prescribed, extras };
 }
 
 /** ✓'d working rows as pr-moment reads them (loads/reps as shown). */
@@ -379,9 +432,20 @@ const LOAD_JUMP_DOWN = 0.5;
 /**
  * What a typed load is checked against (W-088): last time's heaviest working
  * set, or — a first time — the first other ✓'d working set of this exercise
- * today. Null when there is nothing to compare with.
+ * today. Null when there is nothing to compare with. `perRow`: after a session
+ * with different loads, a prescribed row is checked against its own suggested
+ * load, so the planned 30 of a 30 | 60 | 80 ramp is not "30 kg? Último: 80 kg".
  */
-function loadReference(ex: ExecutionExerciseLog, rows: ExerciseRows, rowId: string): { kg: number; label: string } | null {
+function loadReference(
+  ex: ExecutionExerciseLog,
+  rows: ExerciseRows,
+  rowId: string,
+  perRow = false,
+): { kg: number; label: string } | null {
+  if (perRow && ex.advice?.rowLoadsKg?.length) {
+    const own = rows.prescribed.find((r) => r.id === rowId)?.suggestion.weightKg;
+    if (own != null && own > 0) return { kg: own, label: "Sugerido" };
+  }
   const last = Math.max(0, ...ex.previousSets.map((s) => s.weightKg ?? 0));
   if (last > 0) return { kg: last, label: "Último" };
   for (const r of [...rows.prescribed, ...rows.extras]) {
@@ -403,11 +467,43 @@ function loadJump(
   rowId: string,
   kg: number | null,
   confirmed: Record<string, number>,
+  perRow = false,
 ): { kg: number; text: string } | null {
   if (kg === null || kg <= 0 || confirmed[rowId] === kg) return null;
-  const ref = loadReference(ex, rows, rowId);
+  const ref = loadReference(ex, rows, rowId, perRow);
   if (!ref || (kg <= ref.kg * LOAD_JUMP_UP && kg >= ref.kg * LOAD_JUMP_DOWN)) return null;
   return { kg, text: `${formatKg(kg)}? ${ref.label}: ${formatKg(ref.kg)}` };
+}
+
+/**
+ * The question a typed load gets on the workout screen (✓ and leaving the
+ * row): the typo guard first, else the warm-up question ("40 kg? Último:
+ * 80 kg" for a first load at 60% or less of last time's top). `warmup`: offer
+ * "É aquecimento" — only when the warm-up predicate holds, so a back-off or
+ * drop set after a done working set never gets it. The finish sheet keeps
+ * using loadJump alone.
+ */
+export function loadQuestion(
+  ex: ExecutionExerciseLog,
+  rows: ExerciseRows,
+  rowId: string,
+  kg: number | null,
+  confirmed: Record<string, number>,
+): { kg: number; text: string; warmup: boolean } | null {
+  if (kg === null || confirmed[rowId] === kg) return null;
+  // The same reference as the typo guard: the row's own planned load when the advice planned one per row, so
+  // typing the light first row of a ramp, or a "volte para", is never taken for a warm-up.
+  const ref = loadReference(ex, rows, rowId, true);
+  const warmup = asksWarmup({
+    kg,
+    referenceKg: ref?.kg ?? 0,
+    otherWorkingDone: [...rows.prescribed, ...rows.extras].some((r) => r.id !== rowId && r.done),
+    bodyweight: ex.bodyweight,
+    timed: ex.timed,
+  });
+  const jump = loadJump(ex, rows, rowId, kg, confirmed, true);
+  if (jump) return { ...jump, warmup };
+  return warmup && ref ? { kg, text: warmupQuestionText(kg, ref.kg, ref.label), warmup } : null;
 }
 
 function rowsComplete(rows: ExerciseRows, skipped: boolean) {
@@ -464,6 +560,13 @@ function landingIndex(exercises: readonly ExecutionExerciseLog[]): number {
     return { index, restSeconds: ex.restSeconds, openWorking: prescribed.length - done, doneWorking: done, out: ex.wasSkipped || ex.replaced };
   });
   return memberOnTurn(members) ?? i;
+}
+
+/** A filled row as the app prints a set ("40 kg × 10", "× 12", "45 s"), else null. */
+function filledSetText(row: SetTableRowModel, ex: Pick<ExecutionExerciseLog, "bodyweight" | "timed">): string | null {
+  if (!isFilled(row.values, ex.bodyweight)) return null;
+  const p = parseRow(row.values, ex.bodyweight);
+  return formatSet(p.weightKg, p.reps, { timed: ex.timed });
 }
 
 /**
@@ -729,7 +832,27 @@ export function WorkoutExecutionClient({
    * ✓ (`toggle`: "Está certo" then ✓'s the row) or on leaving the row with it
    * typed (then "Está certo" only confirms the number).
    */
-  const [loadCheck, setLoadCheck] = useState<{ id: string; text: string; kg: number; toggle: boolean } | null>(null);
+  const [loadCheck, setLoadCheck] = useState<{
+    id: string;
+    text: string;
+    kg: number;
+    toggle: boolean;
+    /** It may be a warm-up typed in a working row: offer "É aquecimento" (warmup-question). */
+    warmup?: boolean;
+  } | null>(null);
+  /** Kind changes (warm-up / counts again) on their way to the server; the ref serves blurRow's timer. */
+  const [kindPending, setKindPendingState] = useState<KindPending>({});
+  const kindPendingRef = useRef<KindPending>({});
+  function setKindPending(fn: (p: KindPending) => KindPending) {
+    const next = fn(kindPendingRef.current);
+    if (next === kindPendingRef.current) return;
+    kindPendingRef.current = next;
+    setKindPendingState(next);
+  }
+  /** The row whose menu (SetKindSheet) is open, from its number. */
+  const [kindSheet, setKindSheet] = useState<{ id: string } | null>(null);
+  /** A row just marked as warm-up: its undo button takes focus after the next render (no keyboard pops up). */
+  const focusUndo = useRef<string | null>(null);
   /**
    * Loads already confirmed per row: never asked twice for the same number.
    * The ref serves the ✓ right after "Está certo"; the state, the finish sheet.
@@ -773,6 +896,12 @@ export function WorkoutExecutionClient({
     setByIdRef.current = setById;
     // Fresh server data may already hold rows the mirror kept: drop those.
     if (restored.current) writeStoredDrafts(session.id, draftsRef.current, session.loadedAtMs);
+    // A kind change the fresh data shows is settled.
+    const settled = settledKindPending(kindPendingRef.current, new Map([...setById].map(([id, e]) => [id, e.set])));
+    if (settled !== kindPendingRef.current) {
+      kindPendingRef.current = settled;
+      setKindPendingState(settled);
+    }
   }, [session, setById]);
 
   function updateDrafts(fn: (d: Drafts) => Drafts) {
@@ -784,12 +913,14 @@ export function WorkoutExecutionClient({
   }
 
   const rowsByExercise = useMemo(
-    () => session.exercises.map((ex) => buildRows(ex, drafts, session, sync, rowErrors, loggedOut)),
-    [session, drafts, sync, rowErrors, loggedOut],
+    () => session.exercises.map((ex) => buildRows(ex, drafts, session, sync, rowErrors, loggedOut, kindPending)),
+    [session, drafts, sync, rowErrors, loggedOut, kindPending],
   );
 
   const exercise = session.exercises[exerciseIndex];
   const rows = rowsByExercise[exerciseIndex];
+  /** The row whose menu is open; gone (moved, removed elsewhere) closes it. */
+  const kindSheetRow = kindSheet && rows ? [...rows.prescribed, ...rows.extras].find((r) => r.id === kindSheet.id) : undefined;
 
   useEffect(() => {
     // A new exercise on screen: screen-reader and keyboard focus go to its name (not left at the bottom).
@@ -819,6 +950,18 @@ export function WorkoutExecutionClient({
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // "nearest": a row already clear of the bottom (its scroll margin clears the rest bar) doesn't move.
       row?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    }
+    const undoId = focusUndo.current;
+    const undo = undoId ? document.querySelector<HTMLButtonElement>(`[data-kind-undo="${undoId}"]`) : null;
+    // Waits for the render where it is enabled (the mark confirmed). After a frame:
+    // the closing sheet hands focus back first (use-restore-focus); never taken
+    // from where the user has put it meanwhile.
+    if (undo && !undo.disabled) {
+      focusUndo.current = null;
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (active === null || active === document.body) undo.focus();
+      });
     }
   });
 
@@ -1180,6 +1323,7 @@ export function WorkoutExecutionClient({
     if (nextId) rememberShownExercise(session.id, nextId);
     setExerciseIndex(next);
     setLoadCheck(null);
+    setKindSheet(null);
     setConfirmSkip(false);
     setShowOverview(false);
     setExerciseError(null);
@@ -1270,15 +1414,20 @@ export function WorkoutExecutionClient({
       if (
         entry &&
         exRows &&
-        entry.set.setType !== "WARMUP" &&
+        // A row being marked as warm-up is one already (the server's kind is still the old one).
+        shownSetType(entry.set, kindPendingRef.current) !== "WARMUP" &&
         !entry.ex.wasSkipped &&
         focusedRowId() !== id &&
         !shownDone(entry.set, d, current)
       ) {
         const kg = parseDecimalInput(shownValues(entry.set, d, current).weight);
-        const jump = loadJump(entry.ex, exRows, id, kg, confirmedLoads.current);
+        const jump = loadQuestion(entry.ex, exRows, id, kg, confirmedLoads.current);
         // The same question already asked on ✓ keeps its ✓ ("Está certo" then logs the set).
-        if (jump) setLoadCheck((c) => (c?.id === id && c.kg === jump.kg ? c : { id, kg: jump.kg, text: jump.text, toggle: false }));
+        if (jump) {
+          setLoadCheck((c) =>
+            c?.id === id && c.kg === jump.kg ? c : { id, kg: jump.kg, text: jump.text, toggle: false, warmup: jump.warmup },
+          );
+        }
       }
       flushRef.current();
     }, 0);
@@ -1314,9 +1463,9 @@ export function WorkoutExecutionClient({
     // A typed load far from the reference ("225" for 22,5) is asked about before it counts:
     // a typo would otherwise become a record every later set has to beat (W-088).
     if (row.kind !== "WARMUP" && reps !== null && reps >= 1) {
-      const jump = loadJump(entry.ex, rows, id, typed.weightKg, confirmedLoads.current);
+      const jump = loadQuestion(entry.ex, rows, id, typed.weightKg, confirmedLoads.current);
       if (jump) {
-        setLoadCheck({ id, kg: jump.kg, text: jump.text, toggle: true });
+        setLoadCheck({ id, kg: jump.kg, text: jump.text, toggle: true, warmup: jump.warmup });
         revealRow.current = id;
         return;
       }
@@ -1458,6 +1607,101 @@ export function WorkoutExecutionClient({
       return next;
     });
     runExerciseAction(() => removeSet(id), "Não foi possível remover a série extra.");
+  }
+
+  /**
+   * Marks a working row as warm-up (`warmup` true) or counts a marked one
+   * again: online only, like adding an extra (setSetWarmup). The row moves at
+   * once; the server moves the slot (an extra or a new empty row takes it, the
+   * untouched replacement goes on undo) and the action's refresh shows it.
+   * `complete`: "É aquecimento" on a ✓ held by the load question — the row is
+   * ✓'d as a warm-up (no PR, no rest, not a used suggestion), and only once the
+   * server has made it one: a mark that fails (no signal in the gym) must not
+   * leave a counted set behind, so the row stays un-✓'d and the next ✓ asks again.
+   */
+  function setWarmup(id: string, warmup: boolean, complete?: { weightKg: number; reps: number }) {
+    const entry = setById.get(id);
+    const row = rows ? [...rows.warmups, ...rows.prescribed, ...rows.extras].find((r) => r.id === id) : undefined;
+    if (!entry || !row) return;
+    cancelAdvance();
+    setTouched(true);
+    setRowError(id, null);
+    if (loadCheck?.id === id) setLoadCheck(null);
+    if (warmup && rest.timer?.setId === id) rest.dismiss();
+    if (complete) lastToggle.current[id] = Date.now();
+    // Typed values go out first; values not confirmed yet keep their row on undo (keepIds).
+    flush();
+    const keep = warmup
+      ? []
+      : entry.ex.sets.filter((s) => s.id !== id && draftsRef.current[s.id]?.dirty).map((s) => s.id);
+    setKindPending((p) => ({ ...p, [id]: warmup }));
+    if (warmup) {
+      announce(`${rowName(row)} virou aquecimento. Não conta para recordes nem volume.`);
+      focusUndo.current = id;
+    } else {
+      announce(`${rowName(row)} voltou a contar como série do treino.`);
+    }
+    revealRow.current = id;
+    let ok = false;
+    runExerciseAction(
+      async () => {
+        const r = await setSetWarmup(id, warmup, keep);
+        ok = r.ok;
+        return r;
+      },
+      warmup ? "Não foi possível marcar como aquecimento." : "Não foi possível voltar a contar a série.",
+      () => {
+        // Refused or no signal: the row goes back to its server kind. A success
+        // stays until the refreshed data shows it (settledKindPending).
+        if (!ok) {
+          if (focusUndo.current === id) focusUndo.current = null;
+          setKindPending((p) => {
+            if (p[id] !== warmup) return p;
+            const next = { ...p };
+            delete next[id];
+            return next;
+          });
+          if (complete) {
+            // Nothing was ✓'d: the number goes back to being asked about on the next ✓.
+            const rest = { ...confirmedLoads.current };
+            delete rest[id];
+            confirmedLoads.current = rest;
+            setConfirmed(rest);
+          }
+          return;
+        }
+        if (complete) {
+          // The row is a warm-up on the server now: the ✓ can go out (writeSet never touches the kind).
+          const now = Date.now();
+          const values = shownValues(entry.set, draftsRef.current, sessionRef.current);
+          const committed = { weight: formatDecimal(complete.weightKg), reps: formatDecimal(Math.round(complete.reps)), rir: values.rir };
+          updateDrafts((d) => ({
+            ...d,
+            [id]: { values: committed, done: true, doneAt: now, dirty: true, savedAt: null, rev: nextRev() },
+          }));
+          flush();
+        }
+      },
+    );
+  }
+
+  /** "É aquecimento" on the load question: the number stands, and the row is a warm-up (✓'d when asked on ✓). */
+  function markFromCheck(id: string) {
+    const check = loadCheck?.id === id ? loadCheck : null;
+    if (!check) return;
+    confirmKg(id, check.kg);
+    if (!check.toggle) {
+      setWarmup(id, true);
+      return;
+    }
+    const row = rows ? [...rows.prescribed, ...rows.extras].find((r) => r.id === id) : undefined;
+    const reps = row ? (parseDecimalInput(row.values.reps) ?? row.suggestion.reps) : null;
+    setWarmup(id, true, reps !== null && reps >= 1 ? { weightKg: check.kg, reps } : undefined);
+  }
+
+  function openKindSheet(id: string) {
+    cancelAdvance();
+    setKindSheet({ id });
   }
 
   /**
@@ -2764,6 +3008,9 @@ export function WorkoutExecutionClient({
             loadCheck={loadCheck && rows.prescribed.concat(rows.extras).some((r) => r.id === loadCheck.id) ? loadCheck : null}
             onConfirmLoad={confirmLoad}
             onFixLoad={fixLoad}
+            onMarkWarmup={markFromCheck}
+            onRowMenu={openKindSheet}
+            onUnmarkWarmup={(id) => setWarmup(id, false)}
           />
         </div>
         {hasHistory ? null : loadGridRow(false)}
@@ -2827,6 +3074,19 @@ export function WorkoutExecutionClient({
           target={exercise.rirTarget}
           rirDrivesLoad={exercise.strategy === "RIR_BASED"}
           onClose={() => setRirSheetOpen(false)}
+        />
+      ) : null}
+
+      {kindSheetRow ? (
+        <SetKindSheet
+          name={rowName(kindSheetRow)}
+          detail={filledSetText(kindSheetRow, exercise)}
+          warmup={kindSheetRow.marked === true}
+          onPick={(warmup) => {
+            setKindSheet(null);
+            setWarmup(kindSheetRow.id, warmup);
+          }}
+          onClose={() => setKindSheet(null)}
         />
       ) : null}
 

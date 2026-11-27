@@ -9,19 +9,32 @@ import { describeActionFailure, OFFLINE_ERROR } from "@/components/social/run-ac
 import { ActionErrorText } from "@/components/social/session-expired";
 import { editFinishedWorkout, type FinishedSetEdit } from "@/lib/actions/workouts";
 import { isSessionExpiredError } from "@/lib/auth/session-expired";
-import { parseDecimalInput } from "@/lib/training/set-plan";
-import { validateEditRow, type RowError } from "@/lib/training/edit-set-validation";
+import { formatSet, parseDecimalInput } from "@/lib/training/set-plan";
+import { leavesNoWorkingSet, validateEditRow, type RowError } from "@/lib/training/edit-set-validation";
 import { cn } from "@/lib/utils/cn";
+import { SetKindSheet } from "../../set-kind-sheet";
 
 export interface EditableExercise {
   logId: string;
   name: string;
   /** A hold: the reps are seconds. */
   timed: boolean;
-  sets: { id: string; label: string; name: string; weight: string; reps: string; rir: string }[];
+  sets: {
+    id: string;
+    label: string;
+    name: string;
+    /** A warm-up the user marked (it can be counted again). */
+    warmup: boolean;
+    /** The set as saved: "40 kg × 10". */
+    detail: string;
+    weight: string;
+    reps: string;
+    rir: string;
+  }[];
 }
 
-type Row = { weight: string; reps: string; rir: string; removed: boolean };
+/** `warmup`: the kind it will have once saved (staged with the row number's sheet). */
+type Row = { weight: string; reps: string; rir: string; removed: boolean; warmup: boolean };
 
 const GRID = "grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_3rem] items-center gap-1.5";
 
@@ -37,8 +50,9 @@ function isNavigation(err: unknown) {
 
 /**
  * The finished workout's counted sets as boxes — the workout screen's grid —
- * to correct or take out. Only what changed is sent; the server checks the
- * window, the rows and that a working set is left.
+ * to correct, take out, or (from the row number) mark as a warm-up or count
+ * again. Only what changed is sent; the server checks the window, the rows
+ * and that a working set is left.
  */
 export function EditSetsForm({
   sessionId,
@@ -50,12 +64,15 @@ export function EditSetsForm({
   summaryHref: string;
 }) {
   const initial = Object.fromEntries(
-    exercises.flatMap((ex) => ex.sets.map((s) => [s.id, { weight: s.weight, reps: s.reps, rir: s.rir, removed: false }])),
+    exercises.flatMap((ex) =>
+      ex.sets.map((s) => [s.id, { weight: s.weight, reps: s.reps, rir: s.rir, removed: false, warmup: s.warmup }]),
+    ),
   ) as Record<string, Row>;
   const [rows, setRows] = useState<Record<string, Row>>(initial);
   const [invalid, setInvalid] = useState<Map<string, RowError>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [kindSheet, setKindSheet] = useState<{ id: string; name: string; detail: string | null } | null>(null);
 
   const change = (id: string, patch: Partial<Row>) => {
     setRows((r) => ({ ...r, [id]: { ...r[id], ...patch } }));
@@ -76,20 +93,30 @@ export function EditSetsForm({
         edits.push({ setLogId: id, weightKg: null, reps: null, rir: null, remove: true });
         continue;
       }
-      if (row.weight === before.weight && row.reps === before.reps && row.rir === before.rir) continue;
+      const kindChanged = row.warmup !== before.warmup;
+      // Still a warm-up (staged to count, edited, then marked again): nothing of it counts, and the server takes
+      // no values for a warm-up row, so sending them would refuse the whole save.
+      if (row.warmup && before.warmup) continue;
+      if (!kindChanged && row.weight === before.weight && row.reps === before.reps && row.rir === before.rir) continue;
       const problem = validateEditRow(row);
       if (problem) {
         bad.set(id, problem);
         continue;
       }
-      edits.push({ setLogId: id, weightKg: parseDecimalInput(row.weight)!, reps: Math.round(parseDecimalInput(row.reps)!), rir: parseDecimalInput(row.rir) });
+      edits.push({
+        setLogId: id,
+        weightKg: parseDecimalInput(row.weight)!,
+        reps: Math.round(parseDecimalInput(row.reps)!),
+        rir: parseDecimalInput(row.rir),
+        ...(kindChanged ? { warmup: row.warmup } : {}),
+      });
     }
     setInvalid(bad);
     if (bad.size > 0) {
       setError("Corrija os valores destacados nas séries marcadas — ou tire a série.");
       return;
     }
-    if (Object.values(rows).every((r) => r.removed)) {
+    if (leavesNoWorkingSet(Object.values(rows))) {
       setError("Sem nenhuma série o treino não existe: para isso, use “Excluir treino” no resumo.");
       return;
     }
@@ -148,6 +175,10 @@ export function EditSetsForm({
               const row = rows[s.id];
               const reason = invalid.get(s.id);
               const msgId = `edit-msg-${s.id}`;
+              const kindChanged = row.warmup !== s.warmup;
+              // A warm-up's boxes are locked (it doesn't count), unless they hold an error to fix.
+              const locked = row.removed || pending || (row.warmup && !reason);
+              const typed = validateEditRow(row) === null;
               const fieldBad = (field: "weight" | "reps" | "rir") =>
                 reason === "value" ? field !== "rir" : reason === "rir" ? field === "rir" : false;
               const box = (field: "weight" | "reps" | "rir", label: string, inputMode: "decimal" | "numeric") => (
@@ -158,7 +189,7 @@ export function EditSetsForm({
                   aria-label={`${s.name} — ${label}`}
                   aria-invalid={fieldBad(field) ? true : undefined}
                   aria-describedby={fieldBad(field) ? msgId : undefined}
-                  disabled={row.removed || pending}
+                  disabled={locked}
                   value={row[field]}
                   placeholder={field === "rir" ? "–" : undefined}
                   onChange={(e) => change(s.id, { [field]: e.target.value })}
@@ -172,21 +203,35 @@ export function EditSetsForm({
               return (
                 <div key={s.id} data-edit-row={s.id}>
                   <div className={cn(GRID, "rounded-[var(--radius-md)] px-1 py-1", row.removed && "bg-surface-2")}>
-                    <span
+                    <button
+                      type="button"
+                      disabled={pending || row.removed}
+                      aria-haspopup="dialog"
+                      aria-label={`${s.name} — opções`}
+                      onClick={() =>
+                        setKindSheet({
+                          id: s.id,
+                          name: s.name,
+                          detail: typed
+                            ? formatSet(parseDecimalInput(row.weight), Math.round(parseDecimalInput(row.reps)!), { timed: ex.timed })
+                            : s.detail,
+                        })
+                      }
                       className={cn(
-                        "text-center text-[15px] font-semibold tabular-nums",
-                        s.label.startsWith("E") ? "text-warning" : "text-foreground",
+                        // 44 × 48 px to tap: the 36 px column, widened to the left (the grid stays the workout screen's).
+                        "-ml-2 flex min-h-12 w-[calc(100%+0.5rem)] items-center justify-center text-center text-[15px] font-semibold tabular-nums underline decoration-dotted underline-offset-2",
+                        row.warmup ? "text-muted" : s.label.startsWith("E") ? "text-warning" : "text-foreground",
                         row.removed && "line-through opacity-50",
                       )}
                     >
-                      {s.label}
-                    </span>
+                      {row.warmup && !s.warmup ? "A" : s.label}
+                    </button>
                     {box("weight", "kg", "decimal")}
                     {box("reps", ex.timed ? "segundos" : "repetições", "numeric")}
                     {box("rir", "RIR", "decimal")}
                     <button
                       type="button"
-                      disabled={pending}
+                      disabled={pending || row.warmup}
                       onClick={() => change(s.id, { removed: !row.removed })}
                       aria-pressed={row.removed}
                       aria-label={row.removed ? `Manter ${s.name.toLowerCase()}` : `Tirar ${s.name.toLowerCase()}`}
@@ -206,6 +251,12 @@ export function EditSetsForm({
                     <p id={msgId} className="px-1 pt-0.5 text-[13px] font-medium text-warning">
                       {reason === "rir" ? "RIR inválido" : "Falta kg ou reps"}
                     </p>
+                  ) : kindChanged ? (
+                    <p className="px-1 pt-0.5 text-[13px] font-medium text-muted">
+                      {row.warmup ? "Vira aquecimento ao salvar" : "Volta a contar ao salvar"}
+                    </p>
+                  ) : row.warmup ? (
+                    <p className="px-1 pt-0.5 text-[13px] font-medium text-muted">Aquecimento · não conta</p>
                   ) : null}
                 </div>
               );
@@ -214,6 +265,18 @@ export function EditSetsForm({
         </section>
       ))}
 
+      {kindSheet ? (
+        <SetKindSheet
+          name={kindSheet.name}
+          detail={kindSheet.detail}
+          warmup={rows[kindSheet.id].warmup}
+          onPick={(warmup) => {
+            change(kindSheet.id, { warmup });
+            setKindSheet(null);
+          }}
+          onClose={() => setKindSheet(null)}
+        />
+      ) : null}
       {error ? (
         <p role="alert" className="rounded-[var(--radius-md)] bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger">
           <ActionErrorText error={error} />

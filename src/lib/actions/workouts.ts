@@ -12,6 +12,7 @@ import { MAX_BOUT_SECONDS, assessOpenSession, boutSeconds, setBouts, staleSaveTi
 import { resolveSessionDay } from "@/lib/training/day-match";
 import { planWeek, restartsEachWeek } from "@/lib/training/day-rotation";
 import { defaultRange, isTimedHold } from "@/lib/training/set-plan";
+import { planKindChange } from "@/lib/training/set-kind";
 import { blockEnds, countedWeeks } from "@/lib/programming/block-progress";
 import { goalFilterForTrack, trackOf } from "@/lib/programming/tracks";
 import { getWeekGuidance } from "@/lib/training/week-guidance";
@@ -448,6 +449,92 @@ export async function removeSet(setLogId: string): Promise<SetActionResult> {
     return open.sessionId;
   });
   if (result === "CLOSED" || result === "INVALID") return { ok: false, reason: result };
+  revalidatePath(`/app/workout/${result}`);
+  return { ok: true };
+}
+
+/**
+ * Writes a row's kind change and the one slot move it brings (planKindChange)
+ * inside the caller's transaction, which must hold the session lock. The
+ * exercise's rows are read here, after the lock. GONE: the row isn't the
+ * user's; INVALID: unmarking a program warm-up. Values and completion are
+ * never touched, and writeSet never touches setType, so it commutes with the
+ * workout screen's outbox.
+ */
+async function applySetKind(
+  tx: Tx,
+  userId: string,
+  setLogId: string,
+  warmup: boolean,
+  opts: { fill: boolean; keep?: ReadonlySet<string> },
+): Promise<"GONE" | "INVALID" | { changed: boolean }> {
+  const row = await tx.setLog.findFirst({ where: { id: setLogId, userId }, select: { exerciseLogId: true } });
+  if (!row) return "GONE";
+  const log = await tx.workoutExerciseLog.findUniqueOrThrow({
+    where: { id: row.exerciseLogId },
+    select: {
+      sessionId: true,
+      exerciseId: true,
+      prescribedSets: true,
+      warmupSets: true,
+      sets: {
+        select: { id: true, setNumber: true, setType: true, isExtra: true, isCompleted: true, weightKg: true, reps: true },
+      },
+    },
+  });
+  const plan = planKindChange(log.sets, log, setLogId, warmup, opts);
+  if (plan.invalid) return "INVALID";
+  for (const u of plan.updates) {
+    await tx.setLog.update({ where: { id: u.id }, data: { setType: u.setType, isExtra: u.isExtra } });
+  }
+  if (plan.createSetNumber !== null) {
+    await tx.setLog.create({
+      data: {
+        userId,
+        sessionId: log.sessionId,
+        exerciseLogId: row.exerciseLogId,
+        exerciseId: log.exerciseId,
+        setNumber: plan.createSetNumber,
+        setType: "WORKING",
+      },
+    });
+  }
+  if (plan.removeId) await tx.setLog.delete({ where: { id: plan.removeId } });
+  return { changed: plan.changed };
+}
+
+/**
+ * "Marcar como aquecimento" (`warmup` true) and its undo, in a workout in
+ * progress: the row stops (or starts again) counting for records, volume,
+ * last time and the next-load advice, all of which read setType. A marked row
+ * leaves its prescribed slot to an extra, else to a new empty row; the undo
+ * deletes that replacement while it is still empty — except rows in `keepIds`
+ * (the exercise's rows with values on the device not yet sent), which become
+ * extras instead. Target state, so a replay changes nothing. Online only, like
+ * addExtraSet: it changes the table's rows. CLOSED: the session is no longer
+ * in progress or the row is gone; INVALID: a malformed call, or unmarking one
+ * of the program's own warm-ups.
+ */
+export async function setSetWarmup(setLogId: string, warmup: boolean, keepIds: string[] = []): Promise<SetActionResult> {
+  const user = await requireUserOrThrow();
+  if (typeof setLogId !== "string" || typeof warmup !== "boolean") return { ok: false, reason: "INVALID" };
+  if (!Array.isArray(keepIds) || keepIds.length > 60 || keepIds.some((id) => typeof id !== "string")) {
+    return { ok: false, reason: "INVALID" };
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const row = await tx.setLog.findFirst({ where: { id: setLogId, userId: user.id }, select: { exerciseLogId: true } });
+    if (!row) return "CLOSED" as const;
+    // FOR UPDATE: waits for set writes in flight and serialises with
+    // addExtraSet and a second device, so the slot move is judged on what is committed.
+    const open = await lockOpenExerciseLog(tx, user.id, row.exerciseLogId, true);
+    if (!open) return "CLOSED" as const;
+    const applied = await applySetKind(tx, user.id, setLogId, warmup, { fill: true, keep: new Set(keepIds) });
+    if (applied === "GONE") return "CLOSED" as const;
+    if (applied === "INVALID") return "INVALID" as const;
+    return open.sessionId;
+  });
+  if (result === "CLOSED" || result === "INVALID") return { ok: false, reason: result };
+  // No totals or records to recompute: both are computed at finish from setType.
   revalidatePath(`/app/workout/${result}`);
   return { ok: true };
 }
@@ -1316,19 +1403,24 @@ function nextDayAfter<D extends { id: string; dayIndex: number; name: string }>(
 // finish.
 // ---------------------------------------------------------------------------
 
-/** One row of "Editar séries": new values for a set that counted, or `remove` to take it out. */
+/**
+ * One row of "Editar séries": new values for a set that counted, or `remove`
+ * to take it out. `warmup`: true marks it as a warm-up, false counts a row the
+ * user marked again (absent: the kind stays). `remove` wins over `warmup`.
+ */
 export interface FinishedSetEdit {
   setLogId: string;
   weightKg: number | null;
   reps: number | null;
   rir: number | null;
   remove?: boolean;
+  warmup?: boolean;
 }
 
 /**
  * EXPIRED: past the correction window; EMPTY: the edit would leave no working
- * set (delete the workout instead); INVALID: a row without load and reps, or
- * not one of the workout's sets.
+ * set (delete the workout instead); INVALID: a row without load and reps,
+ * not one of the workout's sets, or a program warm-up.
  */
 export type FinishedEditResult = { ok: false; reason: "NOT_FOUND" | "EXPIRED" | "EMPTY" | "INVALID" };
 
@@ -1365,7 +1457,9 @@ function laterWorkoutsWith(userId: string, exerciseIds: string[], finishedAt: Da
 
 /**
  * "Editar séries" on a finished workout: each row keeps its load, reps and
- * RIR as corrected (a row needs load and reps), or is taken out. The totals,
+ * RIR as corrected (a row needs load and reps), or is taken out, or is marked
+ * as a warm-up (or counted again: see planKindChange for the slot it moves;
+ * nothing empty is created, the workout is over). The totals,
  * the shared card and the records follow; the program's counters don't move
  * (the day is still done) — which is why an edit may not leave the workout
  * without a working set: that is "Excluir treino". Opens the summary on
@@ -1385,10 +1479,13 @@ export async function editFinishedWorkout(sessionId: string, edits: FinishedSetE
         select: { id: true, setType: true, isCompleted: true, weightKg: true, reps: true, rir: true, exerciseId: true },
       });
       const byId = new Map(sets.map((s) => [s.id, s]));
+      const kinds: { setLogId: string; warmup: boolean }[] = [];
       for (const edit of rows) {
         const set = byId.get(edit.setLogId);
-        // Only the sets the summary lists: working sets that counted.
-        if (!set || set.setType === "WARMUP" || !set.isCompleted) throw new InvalidEdit();
+        // Only the sets the summary lists: completed sets that counted, and the
+        // warm-ups the user marked — and those only to count them again.
+        if (!set || !set.isCompleted) throw new InvalidEdit();
+        if (set.setType === "WARMUP" && edit.warmup !== false) throw new InvalidEdit();
         if (edit.remove === true) {
           await tx.setLog.update({
             where: { id: set.id },
@@ -1398,8 +1495,15 @@ export async function editFinishedWorkout(sessionId: string, edits: FinishedSetE
         }
         const values = cleanValues(edit);
         if (!isFilled(values)) throw new InvalidEdit();
+        if (typeof edit.warmup === "boolean") kinds.push({ setLogId: set.id, warmup: edit.warmup });
         if (values.weightKg === set.weightKg && values.reps === set.reps && values.rir === set.rir) continue;
         await tx.setLog.update({ where: { id: set.id }, data: values });
+      }
+      // Kinds after every value and removal, so each slot move sees the rows as
+      // corrected. Nothing empty is created: the workout is over.
+      for (const k of kinds) {
+        const applied = await applySetKind(tx, user.id, k.setLogId, k.warmup, { fill: false });
+        if (typeof applied === "string") throw new InvalidEdit();
       }
       const all = await tx.setLog.findMany({
         where: { sessionId },

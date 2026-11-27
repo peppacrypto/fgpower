@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { NOT_FOUND_TITLE } from "@/components/ui/not-found-panel";
 import { Button } from "@/components/ui/button";
 import { correctableUntil, isStillEditable } from "@/lib/data/workout-session";
-import { formatDecimal, isTimedHold } from "@/lib/training/set-plan";
+import { formatDecimal, formatSet, isTimedHold } from "@/lib/training/set-plan";
+import { isMarkedWarmup } from "@/lib/training/set-kind";
 import { formatSpTime } from "@/lib/training/stale";
 import { formatSpShortDate } from "../dossier";
 import { EditSetsForm, type EditableExercise } from "./edit-sets-form";
@@ -26,8 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * "Editar séries" (W-088): a finished workout's sets that counted, to correct
- * (a typo: "225" for 22,5) or take out, for a day after it was finished.
- * Saving recomputes its totals and records (editFinishedWorkout).
+ * (a typo: "225" for 22,5), take out or mark as a warm-up, for a day after it
+ * was finished — and the warm-ups the user marked, to count them again. The
+ * program's own warm-ups never counted and aren't listed. Saving recomputes
+ * its totals and records (editFinishedWorkout).
  */
 export default async function EditFinishedWorkoutPage({ params }: Props) {
   const { sessionId } = await params;
@@ -45,11 +48,12 @@ export default async function EditFinishedWorkoutPage({ params }: Props) {
         select: {
           id: true,
           notes: true,
+          warmupSets: true,
           exercise: { select: { namePt: true, slug: true } },
           sets: {
-            where: { isCompleted: true, setType: { not: "WARMUP" } },
+            where: { isCompleted: true },
             orderBy: { setNumber: "asc" },
-            select: { id: true, isExtra: true, weightKg: true, reps: true, rir: true },
+            select: { id: true, setNumber: true, setType: true, isExtra: true, weightKg: true, reps: true, rir: true },
           },
         },
       },
@@ -95,22 +99,37 @@ export default async function EditFinishedWorkoutPage({ params }: Props) {
 
   const until = correctableUntil(saved);
   const exercises: EditableExercise[] = session.exerciseLogs
-    .filter((log) => log.sets.length > 0)
-    .map((log) => {
+    .map((log) => ({ log, sets: log.sets.filter((s) => s.setType !== "WARMUP" || isMarkedWarmup(s, log.warmupSets)) }))
+    // An exercise whose only listed sets are marked warm-ups stays: they can be counted again.
+    .filter(({ sets }) => sets.length > 0)
+    .map(({ log, sets }) => {
       let prescribed = 0;
       let extra = 0;
+      let warmup = 0;
+      const timed = isTimedHold({ slug: log.exercise.slug, notes: log.notes });
       return {
         logId: log.id,
         name: log.exercise.namePt,
-        timed: isTimedHold({ slug: log.exercise.slug, notes: log.notes }),
-        sets: log.sets.map((s) => ({
-          id: s.id,
-          label: s.isExtra ? `E${++extra}` : String(++prescribed),
-          name: s.isExtra ? `Série extra ${extra}` : `Série ${prescribed}`,
-          weight: formatDecimal(s.weightKg),
-          reps: formatDecimal(s.reps),
-          rir: formatDecimal(s.rir),
-        })),
+        timed,
+        sets: sets.map((s) => {
+          const isWarmup = s.setType === "WARMUP";
+          // Numbered among the rows listed here (the program's warm-ups aren't).
+          const [label, name] = isWarmup
+            ? [`A${++warmup}`, `Aquecimento ${warmup}`]
+            : s.isExtra
+              ? [`E${++extra}`, `Série extra ${extra}`]
+              : [String(++prescribed), `Série ${prescribed}`];
+          return {
+            id: s.id,
+            label,
+            name,
+            warmup: isWarmup,
+            detail: formatSet(s.weightKg, s.reps, { timed }),
+            weight: formatDecimal(s.weightKg),
+            reps: formatDecimal(s.reps),
+            rir: formatDecimal(s.rir),
+          };
+        }),
       };
     });
 
@@ -118,8 +137,9 @@ export default async function EditFinishedWorkoutPage({ params }: Props) {
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
       {header}
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        Corrija uma carga ou reps digitadas errado, ou tire uma série que não aconteceu. Os recordes e o volume são
-        recalculados. Dá para corrigir até {formatSpShortDate(until)}, {formatSpTime(until)}.
+        Corrija uma carga ou reps digitadas errado, tire uma série que não aconteceu ou marque como aquecimento a série
+        que era só aquecimento (toque no número dela). Os recordes e o volume são recalculados. Dá para corrigir até{" "}
+        {formatSpShortDate(until)}, {formatSpTime(until)}.
       </p>
       <EditSetsForm sessionId={session.id} exercises={exercises} summaryHref={summaryHref} />
     </div>

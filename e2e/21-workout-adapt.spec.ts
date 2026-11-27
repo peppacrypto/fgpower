@@ -509,3 +509,59 @@ test("workout accessibility: modal finish sheet, words for a half-filled row, re
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
 });
+
+test("Editar séries: a set marked as warm-up stops counting, can count again, and not every set can be marked", async ({ page }) => {
+  await newUserOnGd1(page, "adapt-mark-warmup");
+  await startDayFromToday(page, QUINTA);
+  await recordSet(page, 1, "30", "10");
+  await recordSet(page, 2, "40", "10");
+  const summary = await finishAndSave(page);
+  const sessionId = sessionIdFromUrl(summary);
+  const totals = async () =>
+    (
+      await db.query<{ totalVolumeKg: number; totalWorkingSets: number }>(
+        `select "totalVolumeKg", "totalWorkingSets" from "WorkoutSession" where id = $1`,
+        [sessionId],
+      )
+    ).rows[0];
+  expect(Number((await totals()).totalVolumeKg)).toBe(700);
+
+  await page.goto(`/app/workout/${sessionId}/summary/editar`);
+  await expect(page.getByText(/marque como aquecimento a série que era só aquecimento/)).toBeVisible();
+  await page.getByRole("button", { name: "Série 1 — opções", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Série 1" });
+  await expect(sheet).toContainText("Aquecimento não conta para recordes, volume nem próxima carga.");
+  await sheet.getByRole("button", { name: "Marcar como aquecimento" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText("Vira aquecimento ao salvar")).toBeVisible();
+  await expect(page.getByLabel("Série 1 — kg", { exact: true })).toBeDisabled();
+  await Promise.all([
+    page.waitForURL(`**/app/workout/${sessionId}/summary`, { timeout: 30_000 }),
+    page.getByRole("button", { name: "Salvar correções" }).click(),
+  ]);
+  await expect(page.getByText("Correções salvas · recordes recalculados ✓")).toBeVisible();
+  expect(await totals()).toMatchObject({ totalWorkingSets: 1 });
+  expect(Number((await totals()).totalVolumeKg)).toBe(400);
+
+  // Listed again as a warm-up, to count it again.
+  await page.goto(`/app/workout/${sessionId}/summary/editar`);
+  await expect(page.getByText("Aquecimento · não conta")).toBeVisible();
+  // Every set a warm-up: refused before anything is sent.
+  await page.getByRole("button", { name: "Série 1 — opções", exact: true }).click();
+  await page.getByRole("dialog", { name: "Série 1" }).getByRole("button", { name: "Marcar como aquecimento" }).click();
+  await page.getByRole("button", { name: "Salvar correções" }).click();
+  // (Next's route announcer is an alert too: pick the form's own.)
+  await expect(page.getByRole("alert").filter({ hasText: "Sem nenhuma série" })).toContainText("Sem nenhuma série o treino não existe");
+  await page.getByRole("button", { name: "Série 1 — opções", exact: true }).click();
+  await page.getByRole("dialog", { name: "Série 1" }).getByRole("button", { name: "Contar como série do treino" }).click();
+
+  await page.getByRole("button", { name: "Aquecimento 1 — opções", exact: true }).click();
+  await page.getByRole("dialog", { name: "Aquecimento 1" }).getByRole("button", { name: "Contar como série do treino" }).click();
+  await expect(page.getByText("Volta a contar ao salvar")).toBeVisible();
+  await Promise.all([
+    page.waitForURL(`**/app/workout/${sessionId}/summary`, { timeout: 30_000 }),
+    page.getByRole("button", { name: "Salvar correções" }).click(),
+  ]);
+  expect(Number((await totals()).totalVolumeKg)).toBe(700);
+  expect(await totals()).toMatchObject({ totalWorkingSets: 2 });
+});
